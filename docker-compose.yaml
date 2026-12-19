@@ -1,0 +1,31 @@
+services:
+  netflow:
+    build: .
+    image: netflow-monitor:latest
+    container_name: netflow-monitor
+    network_mode: host
+    pid: host
+    # 必须与宿主机共用 cgroup 命名空间：
+    # 否则容器内写的 "system.slice/docker-xxx.scope" 会按容器自己的 cgroup 根解析，
+    # socket cgroupv2 规则建得出来但永远匹配不到流量（实测 packets 恒为 0）。
+    cgroup: host
+    privileged: true
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Shanghai
+      - IFACE=enp1s0
+      - INTERVAL=3
+      - PORT=9877
+      # 限制 glibc 每线程 arena 数量并固定大块走 mmap，压住多线程下的堆膨胀
+      # （代码里 mallopt 已做同样的事，这里作为重建容器后的双保险）
+      - MALLOC_ARENA_MAX=2
+      - MALLOC_MMAP_THRESHOLD_=131072
+      - MALLOC_TRIM_THRESHOLD_=131072
+    volumes:
+      - ./data:/data
+      # 静态前端挂载出来，改 UI 只需覆盖文件 + 刷新，不必重建镜像
+      - ./app/static:/app/static:ro
+      # 后端也挂载：改接口逻辑只需覆盖文件 + 重启容器
+      - ./app/main.py:/app/main.py:ro
+      - /var/run:/var/run:ro
+      - /sys/fs/cgroup:/sys/fs/cgroup:ro

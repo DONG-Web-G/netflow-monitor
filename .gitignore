@@ -1,0 +1,11 @@
+# 运行数据（SQLite 数据库，含流量数据，不入库）
+data/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 备份文件
+*.bak
+*.bak-*
+_backup/

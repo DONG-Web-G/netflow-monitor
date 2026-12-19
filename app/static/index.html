@@ -1,0 +1,3979 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAS 流量监控 · NETFLOW</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230b1020'/><path d='M6 16h4l2.5-6 4 12 2.5-6h7' fill='none' stroke='%23818cf8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+/* ══════════════════════════════════════════════════════════════════════
+   NETFLOW — 极光仪表盘
+   深色极光玻璃 + 渐变数字 + 环形速率表 + 头像式列表
+   主题：夜航（默认）/ 晨光（浅色）/ 霓虹
+   ══════════════════════════════════════════════════════════════════════ */
+:root{
+  /* 夜航 */
+  --bg0:#070a12; --bg1:#0a0f1e;
+  --surface:rgba(22,29,50,.62); --surface-2:rgba(13,18,34,.55); --surface-strong:#10162a;
+  --ink:#eef2ff; --ink-2:#b3bed8; --ink-3:#7b87a6;
+  --line:rgba(255,255,255,.105); --line-2:rgba(255,255,255,.185);
+  --pill:rgba(255,255,255,.05); --row-hover:rgba(255,255,255,.055);
+  --dn:#38bdf8; --dn2:#22d3ee; --up:#fbbf24; --up2:#fb923c;
+  --accent:#818cf8; --accent2:#c084fc;
+  --good:#34d399; --bad:#fb7185;
+  --grid:rgba(255,255,255,.06);
+  --card-shadow:0 30px 70px -42px rgba(0,0,0,.95);
+  --inset:rgba(255,255,255,.07);
+  --blob1:rgba(79,70,229,.40); --blob2:rgba(14,165,233,.26); --blob3:rgba(168,85,247,.22);
+  --header-bg:rgba(13,18,33,.86);
+  --tip-bg:#0b1020; --tip-ink:#e8eeff;
+  /* 英雄区顶光：原来写死靛紫，换到熔岩/苔原会露出紫色，改成每套自带 */
+  --glow:rgba(129,140,248,.14);
+  /* 选中胶囊/Logo 是 accent→accent2 渐变，多是浅色，白字对比只有 2~3，改用深字 */
+  --on-accent:#0d1024;
+  /* 名次（金/银/铜）与「其他」标签：浅色主题要换成深一档的金属色，否则看不见 */
+  --rk1:#fbbf24; --rk2:#cbd5e1; --rk3:#fb923c;
+  --k4:#94a3b8; --k4bg:rgba(148,163,184,.14); --k4bd:rgba(148,163,184,.26);
+  --k1:#a5b4fc; --k1bg:rgba(99,102,241,.16); --k1bd:rgba(99,102,241,.25);
+  --k2:#7dd3fc; --k2bg:rgba(14,165,233,.16); --k2bd:rgba(14,165,233,.25);
+  --k3:#f9a8d4; --k3bg:rgba(244,114,182,.15); --k3bd:rgba(244,114,182,.24);
+  --sans:"Inter","SF Pro Display","Segoe UI","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --cs:1; --nameW:calc(262px * var(--cs)); --footW:calc(132px * var(--cs));
+  /* 悬停预选：所有可点项共用一套 accent 淡底 + 细描边，按元素大小分两档强度。
+     引用 var(--accent)，换主题时自动跟着换色，不用每套主题各写一遍 */
+  --hv-bg:color-mix(in srgb,var(--accent) 10%,transparent);
+  --hv-bg2:color-mix(in srgb,var(--accent) 6%,transparent);
+  --hv-bd:color-mix(in srgb,var(--accent) 34%,transparent);
+  --hv-bd2:color-mix(in srgb,var(--accent) 22%,transparent);
+}
+/* ── 暗色主题 ── */
+html[data-theme="abyss"]{
+  --bg0:#04101b; --bg1:#071a28;
+  --surface:rgba(13,34,50,.62); --surface-2:rgba(7,22,34,.55); --surface-strong:#0a2130;
+  --ink:#e4f3ff; --ink-2:#a6c4d8; --ink-3:#6d8ca3;
+  --line:rgba(180,225,255,.125); --line-2:rgba(180,225,255,.21);
+  --pill:rgba(120,200,255,.055); --row-hover:rgba(120,200,255,.06);
+  --dn:#2dd4bf; --dn2:#38bdf8; --up:#fbbf24; --up2:#fb7185;
+  --accent:#22d3ee; --accent2:#34d399;
+  --good:#34d399; --bad:#fb7185;
+  --grid:rgba(180,225,255,.06);
+  --card-shadow:0 30px 70px -42px rgba(0,0,0,.95);
+  --inset:rgba(255,255,255,.07);
+  --blob1:rgba(14,116,144,.45); --blob2:rgba(2,132,199,.28); --blob3:rgba(45,212,191,.18);
+  --header-bg:rgba(7,24,36,.86);
+  --tip-bg:#061826; --tip-ink:#e4f3ff;
+  --glow:rgba(34,211,238,.13);
+  --on-accent:#04141c;
+  --avc:linear-gradient(135deg,#0d9488,#22d3ee);
+  --avs:linear-gradient(135deg,#0284c7,#38bdf8);
+  --ava:linear-gradient(135deg,#f59e0b,#fbbf24);
+  --k1:#5eead4; --k1bg:rgba(45,212,191,.15); --k1bd:rgba(45,212,191,.30);
+  --k2:#7dd3fc; --k2bg:rgba(56,189,248,.15); --k2bd:rgba(56,189,248,.30);
+  --k3:#fcd34d; --k3bg:rgba(251,191,36,.13); --k3bd:rgba(251,191,36,.26);
+}
+html[data-theme="forest"]{
+  --bg0:#06120c; --bg1:#0a1c13;
+  --surface:rgba(18,40,29,.62); --surface-2:rgba(9,24,16,.55); --surface-strong:#0e2418;
+  --ink:#ecf9f0; --ink-2:#aecdb9; --ink-3:#7a9c88;
+  --line:rgba(190,255,215,.125); --line-2:rgba(190,255,215,.21);
+  --pill:rgba(190,255,215,.05); --row-hover:rgba(190,255,215,.06);
+  --dn:#4ade80; --dn2:#22d3ee; --up:#fbbf24; --up2:#fb923c;
+  --accent:#34d399; --accent2:#a3e635;
+  --good:#4ade80; --bad:#fb7185;
+  --grid:rgba(190,255,215,.06);
+  --card-shadow:0 30px 70px -42px rgba(0,0,0,.95);
+  --inset:rgba(255,255,255,.07);
+  --blob1:rgba(16,185,129,.38); --blob2:rgba(34,211,238,.16); --blob3:rgba(132,204,22,.20);
+  --header-bg:rgba(10,27,19,.86);
+  --tip-bg:#07190f; --tip-ink:#ecf9f0;
+  --glow:rgba(52,211,153,.12);
+  --on-accent:#06130c;
+  --avc:linear-gradient(135deg,#059669,#34d399);
+  --avs:linear-gradient(135deg,#0d9488,#2dd4bf);
+  --ava:linear-gradient(135deg,#ca8a04,#facc15);
+  --k1:#86efac; --k1bg:rgba(74,222,128,.14); --k1bd:rgba(74,222,128,.28);
+  --k2:#5eead4; --k2bg:rgba(45,212,191,.14); --k2bd:rgba(45,212,191,.28);
+  --k3:#fde68a; --k3bg:rgba(250,204,21,.13); --k3bd:rgba(250,204,21,.25);
+}
+html[data-theme="ember"]{
+  --bg0:#120806; --bg1:#1c0d08;
+  --surface:rgba(48,25,18,.62); --surface-2:rgba(30,14,10,.55); --surface-strong:#28120b;
+  --ink:#fff2e8; --ink-2:#e3b8a3; --ink-3:#ab7f69;
+  --line:rgba(255,210,180,.125); --line-2:rgba(255,210,180,.21);
+  --pill:rgba(255,190,150,.055); --row-hover:rgba(255,190,150,.06);
+  --dn:#5eead4; --dn2:#38bdf8; --up:#fbbf24; --up2:#fb7185;
+  --accent:#fb923c; --accent2:#f43f5e;
+  --good:#34d399; --bad:#fb7185;
+  --grid:rgba(255,210,180,.06);
+  --card-shadow:0 30px 70px -42px rgba(0,0,0,.95);
+  --inset:rgba(255,255,255,.07);
+  --blob1:rgba(234,88,12,.40); --blob2:rgba(190,18,60,.24); --blob3:rgba(245,158,11,.20);
+  --header-bg:rgba(28,13,9,.86);
+  --tip-bg:#1d0c07; --tip-ink:#fff2e8;
+  --glow:rgba(251,146,60,.15);
+  --on-accent:#1c0a03;
+  --avc:linear-gradient(135deg,#ea580c,#fb923c);
+  --avs:linear-gradient(135deg,#e11d48,#fb7185);
+  --ava:linear-gradient(135deg,#d97706,#fbbf24);
+  --k1:#fdba74; --k1bg:rgba(251,146,60,.14); --k1bd:rgba(251,146,60,.28);
+  --k2:#fca5a5; --k2bg:rgba(248,113,113,.14); --k2bd:rgba(248,113,113,.28);
+  --k3:#fcd34d; --k3bg:rgba(251,191,36,.13); --k3bd:rgba(251,191,36,.25);
+}
+html[data-theme="neon"]{
+  --bg0:#080513; --bg1:#0d0720;
+  --surface:rgba(33,20,58,.62); --surface-2:rgba(18,10,34,.55); --surface-strong:#170f2c;
+  --ink:#f6efff; --ink-2:#c3b3e6; --ink-3:#8b7aa8;
+  --line:rgba(255,255,255,.115); --line-2:rgba(255,255,255,.20);
+  --pill:rgba(255,255,255,.055); --row-hover:rgba(255,255,255,.06);
+  --dn:#22d3ee; --dn2:#818cf8; --up:#f472b6; --up2:#fbbf24;
+  --accent:#a855f7; --accent2:#ec4899;
+  --good:#34d399; --bad:#fb7185;
+  --grid:rgba(255,255,255,.065);
+  --card-shadow:0 30px 70px -42px rgba(0,0,0,.95);
+  --inset:rgba(255,255,255,.08);
+  --blob1:rgba(168,85,247,.42); --blob2:rgba(236,72,153,.25); --blob3:rgba(34,211,238,.18);
+  --header-bg:rgba(16,9,32,.86);
+  --tip-bg:#120a24; --tip-ink:#f6efff;
+  --glow:rgba(168,85,247,.16);
+  --on-accent:#0b0618;
+  --avc:linear-gradient(135deg,#7c3aed,#a855f7);
+  --avs:linear-gradient(135deg,#0891b2,#22d3ee);
+  --ava:linear-gradient(135deg,#db2777,#f472b6);
+  --k1:#d8b4fe; --k1bg:rgba(168,85,247,.17); --k1bd:rgba(168,85,247,.32);
+  --k2:#67e8f9; --k2bg:rgba(34,211,238,.14); --k2bd:rgba(34,211,238,.28);
+  --k3:#f9a8d4; --k3bg:rgba(236,72,153,.15); --k3bd:rgba(236,72,153,.30);
+}
+/* ── 浅色主题 ──
+   浅底上大字渐变要够深：末端色沿用 dawn 那次修正，避免远看发虚 */
+html[data-theme="dawn"]{
+  --bg0:#eef2fc; --bg1:#f8faff;
+  --surface:rgba(255,255,255,.87); --surface-2:rgba(255,255,255,.70); --surface-strong:#ffffff;
+  --ink:#141a2c; --ink-2:#4d5670; --ink-3:#67718a;
+  --line:rgba(20,26,45,.12); --line-2:rgba(20,26,45,.22);
+  --pill:rgba(20,26,45,.045); --row-hover:rgba(20,26,45,.045);
+  --dn:#0369a1; --dn2:#0e7490; --up:#b45309; --up2:#c2410c;
+  --accent:#6366f1; --accent2:#7c3aed;
+  --good:#059669; --bad:#e11d48;
+  --grid:rgba(20,26,45,.07);
+  --card-shadow:0 24px 55px -26px rgba(40,50,90,.55);
+  --inset:rgba(255,255,255,.9);
+  --blob1:rgba(99,102,241,.18); --blob2:rgba(14,165,233,.16); --blob3:rgba(244,114,182,.14);
+  --header-bg:rgba(255,255,255,.86);
+  --tip-bg:#1a2033; --tip-ink:#f5f7ff;
+  --glow:rgba(99,102,241,.12);
+  --rk1:#b45309; --rk2:#64748b; --rk3:#c2410c;
+  --k4:#5b6b7f; --k4bg:rgba(100,116,139,.10); --k4bd:rgba(100,116,139,.22);
+  --on-accent:#ffffff;
+  --avc:linear-gradient(135deg,#4338ca,#6366f1);
+  --avs:linear-gradient(135deg,#0369a1,#0ea5e9);
+  --ava:linear-gradient(135deg,#be185d,#ec4899);
+  --k1:#4338ca; --k1bg:rgba(99,102,241,.10); --k1bd:rgba(99,102,241,.22);
+  --k2:#0e7490; --k2bg:rgba(14,165,233,.10); --k2bd:rgba(14,165,233,.22);
+  --k3:#be185d; --k3bg:rgba(236,72,153,.09); --k3bd:rgba(236,72,153,.20);
+}
+html[data-theme="cloud"]{
+  --bg0:#edf3fb; --bg1:#f8fbff;
+  --surface:rgba(255,255,255,.88); --surface-2:rgba(255,255,255,.72); --surface-strong:#ffffff;
+  --ink:#16202e; --ink-2:#4a5a70; --ink-3:#64748b;
+  --line:rgba(22,32,46,.12); --line-2:rgba(22,32,46,.22);
+  --pill:rgba(22,32,46,.045); --row-hover:rgba(22,32,46,.045);
+  --dn:#0369a1; --dn2:#0e7490; --up:#c2410c; --up2:#9a3412;
+  --accent:#3b82f6; --accent2:#06b6d4;
+  --good:#059669; --bad:#e11d48;
+  --grid:rgba(22,32,46,.07);
+  --card-shadow:0 24px 55px -26px rgba(40,60,100,.48);
+  --inset:rgba(255,255,255,.9);
+  --blob1:rgba(59,130,246,.16); --blob2:rgba(6,182,212,.14); --blob3:rgba(99,102,241,.10);
+  --header-bg:rgba(255,255,255,.86);
+  --tip-bg:#1a2436; --tip-ink:#f5f8ff;
+  --glow:rgba(59,130,246,.12);
+  --rk1:#b45309; --rk2:#64748b; --rk3:#c2410c;
+  --k4:#5b6b7f; --k4bg:rgba(100,116,139,.10); --k4bd:rgba(100,116,139,.22);
+  --on-accent:#04121f;
+  --avc:linear-gradient(135deg,#1d4ed8,#3b82f6);
+  --avs:linear-gradient(135deg,#0e7490,#06b6d4);
+  --ava:linear-gradient(135deg,#9d174d,#db2777);
+  --k1:#1d4ed8; --k1bg:rgba(59,130,246,.10); --k1bd:rgba(59,130,246,.22);
+  --k2:#0e7490; --k2bg:rgba(6,182,212,.10); --k2bd:rgba(6,182,212,.22);
+  --k3:#9d174d; --k3bg:rgba(236,72,153,.08); --k3bd:rgba(236,72,153,.20);
+}
+html[data-theme="dune"]{
+  --bg0:#f7f1e6; --bg1:#fbf7f0;
+  --surface:rgba(255,253,248,.90); --surface-2:rgba(255,251,243,.74); --surface-strong:#fffdf8;
+  --ink:#241c14; --ink-2:#5c4f40; --ink-3:#7a6852;
+  --line:rgba(36,28,20,.12); --line-2:rgba(36,28,20,.22);
+  --pill:rgba(36,28,20,.04); --row-hover:rgba(36,28,20,.04);
+  --dn:#0f766e; --dn2:#115e59; --up:#b45309; --up2:#92400e;
+  --accent:#b45309; --accent2:#92400e;
+  --good:#047857; --bad:#b91c1c;
+  --grid:rgba(36,28,20,.07);
+  --card-shadow:0 24px 55px -26px rgba(90,70,40,.46);
+  --inset:rgba(255,255,255,.9);
+  --blob1:rgba(217,119,6,.18); --blob2:rgba(190,24,93,.10); --blob3:rgba(120,113,60,.12);
+  --header-bg:rgba(255,253,248,.87);
+  --tip-bg:#2a2218; --tip-ink:#fff8ee;
+  --glow:rgba(180,83,9,.11);
+  --rk1:#b45309; --rk2:#7a6852; --rk3:#92400e;
+  --k4:#6b5f50; --k4bg:rgba(120,104,82,.10); --k4bd:rgba(120,104,82,.22);
+  --on-accent:#ffffff;
+  --avc:linear-gradient(135deg,#b45309,#d97706);
+  --avs:linear-gradient(135deg,#0f766e,#14b8a6);
+  --ava:linear-gradient(135deg,#9a3412,#ea580c);
+  --k1:#b45309; --k1bg:rgba(180,83,9,.10); --k1bd:rgba(180,83,9,.22);
+  --k2:#0f766e; --k2bg:rgba(15,118,110,.10); --k2bd:rgba(15,118,110,.22);
+  --k3:#9a3412; --k3bg:rgba(217,119,6,.10); --k3bd:rgba(217,119,6,.22);
+}
+html[data-theme="mono"]{
+  --bg0:#f3f3f1; --bg1:#fafaf8;
+  --surface:rgba(255,255,255,.92); --surface-2:rgba(250,250,247,.76); --surface-strong:#ffffff;
+  --ink:#151515; --ink-2:#4b4b4b; --ink-3:#6b6b67;
+  --line:rgba(0,0,0,.12); --line-2:rgba(0,0,0,.22);
+  --pill:rgba(0,0,0,.035); --row-hover:rgba(0,0,0,.035);
+  --dn:#1d4ed8; --dn2:#0e7490; --up:#7c4a00; --up2:#854d0e;
+  --accent:#262626; --accent2:#5a5a5a;
+  --good:#1f7a4d; --bad:#b3261e;
+  --grid:rgba(0,0,0,.07);
+  --card-shadow:0 22px 50px -26px rgba(0,0,0,.30);
+  --inset:rgba(255,255,255,.9);
+  --blob1:rgba(120,120,120,.12); --blob2:rgba(160,160,160,.10); --blob3:rgba(90,90,90,.08);
+  --header-bg:rgba(255,255,255,.88);
+  --tip-bg:#1a1a1a; --tip-ink:#fafafa;
+  --glow:rgba(38,38,38,.05);
+  --rk1:#8a5a00; --rk2:#6b6b67; --rk3:#8a4b2a;
+  --k4:#6b6b67; --k4bg:rgba(0,0,0,.05); --k4bd:rgba(0,0,0,.12);
+  --on-accent:#ffffff;
+  --avc:linear-gradient(135deg,#262626,#4b4b4b);
+  --avs:linear-gradient(135deg,#4b5563,#6b7280);
+  --ava:linear-gradient(135deg,#6b7280,#8a8a86);
+  --k1:#262626; --k1bg:rgba(0,0,0,.06); --k1bd:rgba(0,0,0,.14);
+  --k2:#4b5563; --k2bg:rgba(0,0,0,.055); --k2bd:rgba(0,0,0,.13);
+  --k3:#6b6b6b; --k3bg:rgba(0,0,0,.05); --k3bd:rgba(0,0,0,.12);
+}
+/* ── 液态玻璃（Liquid Glass）──
+   纯黑底上没有东西可以折射，玻璃就会退化成「黑卡片」。
+   所以保留三团极暗的冷光（有效 alpha ≈ .1，肉眼仍读作黑），
+   让 backdrop-filter 有内容可糊，边缘才有液态的层次。
+   厚度 = 1px 亮轮廓 + 顶部 1.5px 镜面线 + 左右色散 + 底部回光，
+   全部走 background / box-shadow，不用伪元素，避免压住数字。 */
+html[data-theme="glass"]{
+  --bg0:#000000; --bg1:#000000;
+  --surface:rgba(150,170,225,.085); --surface-2:rgba(120,145,205,.032); --surface-strong:rgba(10,13,20,.88);
+  --ink:#f4f8ff; --ink-2:#c6d2e8; --ink-3:#93a1c0;
+  --line:rgba(255,255,255,.16); --line-2:rgba(255,255,255,.28);
+  --pill:rgba(255,255,255,.07); --row-hover:rgba(255,255,255,.085);
+  --dn:#67e8f9; --dn2:#38bdf8; --up:#fcd34d; --up2:#fb923c;
+  --accent:#94a3ff; --accent2:#67e8f9;
+  --good:#34d399; --bad:#fb7185;
+  --grid:rgba(255,255,255,.07);
+  --card-shadow:0 30px 70px -34px #000;
+  --inset:rgba(255,255,255,.45);
+  --blob1:rgba(70,100,215,.21); --blob2:rgba(24,130,165,.17); --blob3:rgba(105,60,190,.17);
+  --header-bg:rgba(0,0,0,.72);
+  --tip-bg:rgba(10,12,18,.96); --tip-ink:#eef4ff;
+  --rk1:#fcd34d; --rk2:#e2e8f0; --rk3:#fdba74;
+  --k4:#c3cfe4; --k4bg:rgba(255,255,255,.08); --k4bd:rgba(195,207,228,.28);
+  --k1:#c7d2fe; --k1bg:rgba(255,255,255,.10); --k1bd:rgba(199,210,254,.38);
+  --k2:#a5f3fc; --k2bg:rgba(255,255,255,.10); --k2bd:rgba(165,243,252,.38);
+  --k3:#f5d0fe; --k3bg:rgba(255,255,255,.10); --k3bd:rgba(245,208,254,.36);
+  --glow:rgba(150,170,255,.15);
+  --on-accent:#06101f;
+  --avc:linear-gradient(135deg,#4f46e5,#818cf8);
+  --avs:linear-gradient(135deg,#0891b2,#22d3ee);
+  --ava:linear-gradient(135deg,#db2777,#f472b6);
+}
+/* body 只留纯黑，冷光全部交给 .bg 一层，避免双层叠加把黑底打亮 */
+html[data-theme="glass"] body{background:#000}
+html[data-theme="glass"] .bg{display:block}
+/* 光斑用 radial-gradient 直接画出来，不再靠 filter:blur —— 大圆模糊要生成
+   几百 px 的模糊纹理，是合成阶段的固定开销；渐变是免费的，观感几乎一致。 */
+html[data-theme="glass"] .bg i{filter:none;opacity:.45;animation:none}
+html[data-theme="glass"] .bg .b1{background:radial-gradient(closest-side,var(--blob1),transparent)}
+html[data-theme="glass"] .bg .b2{background:radial-gradient(closest-side,var(--blob2),transparent)}
+html[data-theme="glass"] .bg .b3{background:radial-gradient(closest-side,var(--blob3),transparent)}
+html[data-theme="glass"] .hero::before{
+  background:
+    radial-gradient(660px 240px at 14% -8%, rgba(150,170,255,.15), transparent 68%),
+    linear-gradient(104deg, rgba(255,255,255,.045), transparent 30%);
+}
+/* ── 玻璃面 ──
+   三层叠加（自下而上）：底色 → 斜向环境光 → 顶部镜面。
+   悬停只改描边和投影：位移/跟随会让 backdrop-filter 每帧重算，实测掉帧。 */
+html[data-theme="glass"] .card,
+html[data-theme="glass"] .panel,
+html[data-theme="glass"] .chartCard,
+html[data-theme="glass"] .gauges,
+html[data-theme="glass"] .drawer,
+html[data-theme="glass"] .cfgp{
+  border:1px solid rgba(255,255,255,.09);
+  border-top-color:rgba(255,255,255,.19);
+  border-bottom-color:rgba(255,255,255,.06);
+  background:
+    /* 环境光：左上冷蓝、右下青，模拟同一盏冷光从屏幕外照进玻璃 */
+    radial-gradient(120% 110% at 6% -10%, rgba(120,165,255,.085), transparent 62%),
+    radial-gradient(95% 85% at 104% 108%, rgba(70,200,235,.045), transparent 58%),
+    /* 顶部镜面反射 */
+    linear-gradient(to bottom, rgba(255,255,255,.105), rgba(255,255,255,.012) 16%, rgba(255,255,255,0) 42%),
+    linear-gradient(152deg, rgba(255,255,255,.045), rgba(255,255,255,0) 46%, rgba(255,255,255,.022) 100%),
+    linear-gradient(165deg, var(--surface), var(--surface-2));
+  /* 背景是纯黑 + 柔光，没有细节可糊；backdrop-filter 在这里几乎不产生视觉差异，
+     却让每张卡片每次重绘都重算一遍模糊，是卡顿的主因，直接不用。 */
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  box-shadow:
+    0 30px 66px -34px rgba(0,0,0,.98),
+    0 10px 24px -20px rgba(0,0,0,.85),
+    0 0 0 1px rgba(255,255,255,.03) inset,
+    0 1px 0 rgba(255,255,255,.42) inset,
+    0 -1px 0 rgba(255,255,255,.10) inset,
+    14px 0 34px -28px rgba(130,240,255,.40) inset,
+    -14px 0 34px -28px rgba(205,155,255,.34) inset,
+    0 0 64px -34px rgba(130,190,255,.30) inset;
+  transition:box-shadow .13s ease-out, border-color .13s ease-out;
+}
+/* 抽屉/设置面板是浮层，下面是页面内容，没有模糊就必须给实底，否则会透得一团乱 */
+html[data-theme="glass"] .drawer,
+html[data-theme="glass"] .cfgp{
+  background:linear-gradient(165deg,rgba(21,25,38,.95),rgba(9,11,17,.975));
+  border-color:rgba(255,255,255,.13);
+  border-top-color:rgba(255,255,255,.24);
+  box-shadow:0 40px 100px -30px rgba(0,0,0,.96), 0 1px 0 rgba(255,255,255,.20) inset;
+}
+html[data-theme="glass"] .mask{background:rgba(4,6,12,.68)}
+/* 悬停：不做位移、不做跟随。只让上沿的镜面线亮一点、外圈浮一层很淡的冷光，
+   幅度控制在「注意到了但不刺眼」。160ms 出效果，跟手。 */
+@media (hover:hover) and (pointer:fine){
+  html[data-theme="glass"] .card:hover,
+  html[data-theme="glass"] .panel:hover,
+  html[data-theme="glass"] .chartCard:hover,
+  html[data-theme="glass"] .gauges:hover{
+    border-color:rgba(255,255,255,.16);
+    border-top-color:rgba(255,255,255,.40);
+    box-shadow:
+      0 32px 68px -34px rgba(0,0,0,1),
+      0 0 0 1px rgba(255,255,255,.05) inset,
+      0 1px 0 rgba(255,255,255,.58) inset,
+      14px 0 34px -28px rgba(130,240,255,.46) inset,
+      -14px 0 34px -28px rgba(205,155,255,.40) inset,
+      0 0 64px -32px rgba(130,190,255,.36) inset,
+      0 0 30px -14px rgba(130,180,255,.20);
+  }
+}
+/* ── 胶囊控件：同样的玻璃语言，反馈比卡片更快更轻 ── */
+html[data-theme="glass"] .dd-trigger,
+html[data-theme="glass"] .tabs,
+html[data-theme="glass"] .iconbtn,
+html[data-theme="glass"] .chips{
+  border-color:rgba(255,255,255,.11);
+  background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025));
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.24) inset,
+    0 -1px 0 rgba(255,255,255,.08) inset,
+    0 10px 22px -16px rgba(0,0,0,.9);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  transition:box-shadow .14s ease-out, background .14s ease-out, border-color .14s ease-out;
+}
+@media (hover:hover) and (pointer:fine){
+  html[data-theme="glass"] .dd-trigger:hover,
+  html[data-theme="glass"] .iconbtn:hover{
+    background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
+    background:linear-gradient(160deg,
+      color-mix(in srgb,var(--accent) 20%,rgba(255,255,255,.10)),
+      color-mix(in srgb,var(--accent) 7%,rgba(255,255,255,.03)));
+    border-color:var(--hv-bd);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.30) inset,
+      0 -1px 0 rgba(255,255,255,.09) inset,
+      0 12px 24px -18px rgba(0,0,0,.95);
+  }
+}
+html[data-theme="glass"] .dd-trigger:active,
+html[data-theme="glass"] .iconbtn:active{background:rgba(255,255,255,.18)}
+html[data-theme="glass"] .tab,
+html[data-theme="glass"] .chip{transition:background .14s ease-out, color .14s ease-out}
+@media (hover:hover) and (pointer:fine){
+  html[data-theme="glass"] .tab:hover,
+  html[data-theme="glass"] .chip:hover{background:rgba(255,255,255,.10);background:var(--hv-bg)}
+}
+html[data-theme="glass"] .tab.on,
+html[data-theme="glass"] .chip.on{
+  box-shadow:0 12px 26px -12px rgba(148,163,255,.85), 0 1px 0 rgba(255,255,255,.55) inset;
+}
+html[data-theme="glass"] .tab:active,
+html[data-theme="glass"] .chip:active{background:rgba(255,255,255,.14)}
+/* ── 行级悬停：只提亮，不位移，列表才不会跳 ── */
+html[data-theme="glass"] .ecard,
+html[data-theme="glass"] .dd-item,
+html[data-theme="glass"] .pitem,
+html[data-theme="glass"] .moreRow,
+html[data-theme="glass"] .day,
+html[data-theme="glass"] .daychip{
+  transition:background .14s ease-out, box-shadow .14s ease-out;
+}
+@media (hover:hover) and (pointer:fine){
+  html[data-theme="glass"] .ecard:hover,
+  html[data-theme="glass"] .dd-item:hover,
+  html[data-theme="glass"] .pitem:hover,
+  html[data-theme="glass"] .moreRow:hover,
+  html[data-theme="glass"] .day:hover,
+  html[data-theme="glass"] .daychip:hover{
+    background:var(--hv-bg2);
+    background:linear-gradient(90deg,
+      color-mix(in srgb,var(--accent) 11%,rgba(255,255,255,.05)),
+      color-mix(in srgb,var(--accent) 5%,rgba(255,255,255,.02)));
+    box-shadow:0 0 0 1px var(--hv-bd2) inset;
+  }
+}
+/* 下拉与气泡也是玻璃，不能是实心块 */
+html[data-theme="glass"] .dd-menu,
+html[data-theme="glass"] .tip{
+  background:linear-gradient(170deg,rgba(28,32,46,.92),rgba(12,14,22,.94));
+  border-color:rgba(255,255,255,.16);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  box-shadow:
+    0 34px 70px -26px #000,
+    0 1px 0 rgba(255,255,255,.18) inset,
+    0 0 0 1px rgba(255,255,255,.03) inset;
+}
+/* accent 是浅色的，选中项/主按钮改用深字才不会糊成一片（白字对比只有 2:1 左右）
+   现在其他主题也统一走 --on-accent，这条只剩玻璃自己的强调 */
+html[data-theme="glass"] .tab.on,
+html[data-theme="glass"] .chip.on,
+html[data-theme="glass"] .cfbtn,
+html[data-theme="glass"] .logo{color:var(--on-accent);text-shadow:none}
+html[data-theme="glass"] .cfbtn{box-shadow:0 12px 28px -14px rgba(103,232,249,.55), 0 1px 0 rgba(255,255,255,.55) inset}
+html[data-theme="glass"] .cfbtn:hover{filter:brightness(1.06)}
+/* 移动端降模糊半径，避免大面积 backdrop-filter 掉帧；光斑也停掉漂移 */
+@media (max-width:900px){
+  html[data-theme="glass"] .bg i{opacity:.52}
+}
+@media (prefers-reduced-motion:reduce){
+  html[data-theme="glass"] .card,
+  html[data-theme="glass"] .panel,
+  html[data-theme="glass"] .chartCard,
+  html[data-theme="glass"] .gauges,
+  html[data-theme="glass"] .dd-trigger,
+  html[data-theme="glass"] .iconbtn,
+  html[data-theme="glass"] .tab,
+  html[data-theme="glass"] .chip,
+  html[data-theme="glass"] .ecard{transition:none}
+  html[data-theme="glass"] .bg i{animation:none}
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+[hidden]{display:none!important}
+html{height:100%}
+body{
+  min-height:100vh;font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--ink);
+  background:
+    radial-gradient(1100px 720px at 6% -12%, var(--blob1), transparent 64%),
+    radial-gradient(900px 620px at 102% -4%, var(--blob2), transparent 60%),
+    radial-gradient(1100px 860px at 48% 118%, var(--blob3), transparent 64%),
+    linear-gradient(180deg,var(--bg0),var(--bg1));
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;
+  padding:0 24px 16px;
+  overflow-x:hidden;
+}
+::selection{background:var(--accent);color:#fff}
+:where(a,button,input,select,textarea,.tab,.dd-trigger,.chip,.day,.ecard,.moreRow,[tabindex]):focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line-2);border:3px solid transparent;background-clip:padding-box;border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:var(--ink-3);background-clip:padding-box}
+
+/* 背景光斑：极光的来源，固定且极慢漂移 */
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+.bg .b1{width:520px;height:520px;left:-8%;top:-12%;background:var(--blob1);animation:drift1 26s ease-in-out infinite alternate}
+.bg .b2{width:460px;height:460px;right:-6%;top:4%;background:var(--blob2);animation:drift2 32s ease-in-out infinite alternate}
+.bg .b3{width:600px;height:420px;left:38%;bottom:-22%;background:var(--blob3);animation:drift3 38s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate(60px,40px) scale(1.08)}}
+@keyframes drift2{to{transform:translate(-50px,60px) scale(1.05)}}
+@keyframes drift3{to{transform:translate(40px,-40px) scale(1.1)}}
+
+/* ── 顶栏 ── */
+.topbar{
+  position:relative;z-index:5;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:18px 0 14px;flex:0 0 auto;
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{
+  width:42px;height:42px;flex:0 0 auto;border-radius:14px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on-accent);
+  box-shadow:0 12px 26px -12px var(--accent),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.logo svg{width:21px;height:21px}
+.btxt{min-width:0}
+.bline{display:flex;align-items:center;gap:9px}
+h1{font-size:18px;font-weight:750;letter-spacing:-.015em;line-height:1.2;white-space:nowrap}
+.ver{
+  font-size:9.5px;letter-spacing:.02em;color:var(--ink-3);padding:2px 7px;border-radius:999px;
+  background:var(--pill);border:1px solid var(--line);white-space:nowrap;cursor:default;
+}
+.sub{
+  display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-3);margin-top:3px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.livedot{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(52,211,153,.16);flex:0 0 auto}
+
+.tabs{
+  display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;
+  background:var(--pill);border:1px solid var(--line);flex:0 0 auto;
+}
+.tab{
+  padding:7px 15px;border-radius:999px;font-size:12.5px;color:var(--ink-2);cursor:pointer;
+  transition:.18s;white-space:nowrap;
+}
+.tab:hover{color:var(--ink);background:rgba(255,255,255,.05)}
+.tab:hover:not(.on){
+  background:var(--hv-bg);
+  box-shadow:0 0 0 1px var(--hv-bd2) inset;
+}
+.tab.on{
+  color:var(--on-accent);font-weight:600;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  box-shadow:0 10px 22px -12px var(--accent),inset 0 1px 0 rgba(255,255,255,.3);
+}
+.topctl{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+/* ── 下拉 ── */
+.dd{position:relative}
+.dd-trigger{
+  display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;
+  background:var(--pill);border:1px solid var(--line);color:var(--ink);
+  transition:.18s;white-space:nowrap;
+}
+.dd-trigger:hover{border-color:var(--line-2);background:rgba(255,255,255,.07);
+  border-color:var(--hv-bd);background:var(--hv-bg)}
+.dd.open .dd-trigger{
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(129,140,248,.14);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent);
+}
+.dd-ic{width:14px;height:14px;flex:0 0 auto;color:var(--ink-3)}
+.dd.open .dd-ic{color:var(--accent)}
+.dd-label{font-size:10px;letter-spacing:.08em;color:var(--ink-3);text-transform:uppercase}
+.dd-val{font-size:12.5px;font-weight:600;max-width:128px;overflow:hidden;text-overflow:ellipsis}
+/* 口径三个文案不等长（外网 2 字 / 局域网 3 字 / 全部流量 4 字），统一按最宽的占位，
+   切换时光看这一排不会整体挪动，也不会把「布局与显示」按钮挤到下一行 */
+#netSel .dd-val{min-width:4em}
+.dd-val.dim{color:var(--ink-3);font-weight:400}
+.dd-caret{width:12px;height:12px;flex:0 0 auto;color:var(--ink-3);transition:transform .18s}
+.dd.open .dd-caret{transform:rotate(180deg);color:var(--accent)}
+.dd-menu{
+  position:absolute;top:calc(100% + 8px);right:0;z-index:70;min-width:210px;
+  max-width:min(300px,calc(100vw - 20px));
+  max-height:440px;overflow-y:auto;padding:6px;border-radius:16px;
+  background:var(--surface-strong);border:1px solid var(--line-2);
+  box-shadow:0 24px 60px -20px rgba(0,0,0,.55);
+  opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none;
+  transform-origin:top right;transition:opacity .16s ease,transform .16s ease;
+}
+html[data-theme="dawn"] .dd-menu, html[data-theme="cloud"] .dd-menu,
+html[data-theme="dune"] .dd-menu, html[data-theme="mono"] .dd-menu{box-shadow:0 24px 60px -24px rgba(30,40,80,.4)}
+.dd.open .dd-menu{opacity:1;transform:none;pointer-events:auto}
+.dd-item{
+  display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:9px 11px;
+  border-radius:10px;color:var(--ink-2);font-size:12.5px;cursor:pointer;transition:.14s;
+}
+.dd-item:hover{background:var(--row-hover);color:var(--ink);background:var(--hv-bg);box-shadow:0 0 0 1px var(--hv-bd2) inset}
+.dd-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor}
+.dd-item-label{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd-item-sub{font-size:10px;color:var(--ink-3);white-space:nowrap}
+.dd-check{width:14px;height:14px;flex:0 0 auto;color:var(--accent);opacity:0;transition:.14s}
+.dd-item.on{
+  color:var(--ink);font-weight:600;
+  background:linear-gradient(90deg,rgba(129,140,248,.14),rgba(192,132,252,.05));
+  background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 16%,transparent),
+    color-mix(in srgb,var(--accent2) 6%,transparent));
+}
+.dd-item.on .dd-check{opacity:1}
+
+.iconbtn{
+  width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border-radius:999px;
+  background:var(--pill);border:1px solid var(--line);color:var(--ink-2);cursor:pointer;transition:.18s;
+}
+.iconbtn:hover{color:var(--ink);border-color:var(--line-2);background:rgba(255,255,255,.07);
+  border-color:var(--hv-bd);background:var(--hv-bg)}
+.iconbtn svg{width:16px;height:16px}
+
+/* ── 卡片底座 ── */
+.card,.panel,.chartCard,.gauges,.drawer,.cfgp,#entGrid,.toolbar{
+  position:relative;
+}
+.card,.panel,.chartCard,.gauges,.drawer,.cfgp,#entGrid{
+  background:linear-gradient(165deg,var(--surface),var(--surface-2));
+  border:1px solid var(--line);
+  border-radius:22px;
+  box-shadow:var(--card-shadow),inset 0 1px 0 var(--inset);
+  -webkit-backdrop-filter:blur(26px) saturate(150%);
+  backdrop-filter:blur(26px) saturate(150%);
+}
+.panel.rank,.chartCard,.gauges{display:flex;flex-direction:column;padding:0;overflow:hidden}
+
+/* ── 主区 ── */
+#dash{display:flex;flex-direction:column;gap:14px;min-height:0;flex:1 1 auto;position:relative;z-index:2}
+#detail,#hist{margin-top:14px;position:relative;z-index:2}
+
+/* ── 英雄区 ── */
+.hero{
+  display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.5fr) 250px;
+  align-items:stretch;gap:0;padding:18px 22px;flex:0 0 auto;overflow:hidden;
+}
+.hero::before{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(600px 220px at 12% 0%,var(--glow),transparent 70%);
+}
+.hero-nums{display:grid;grid-template-columns:1fr 1fr;gap:26px;min-width:0;align-content:center}
+.hcell{min-width:0;position:relative}
+.hl{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.04em;color:var(--ink-3);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:var(--ink-3)}
+.dot.dn{background:var(--dn);box-shadow:0 0 10px var(--dn)}
+.dot.up{background:var(--up);box-shadow:0 0 10px var(--up)}
+.delta{
+  display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:600;letter-spacing:0;
+  padding:1px 6px;border-radius:999px;background:var(--pill);color:var(--ink-3);border:1px solid var(--line);
+}
+.delta.up{color:var(--good);border-color:rgba(52,211,153,.28);background:rgba(52,211,153,.10)}
+.delta.down{color:var(--bad);border-color:rgba(251,113,133,.28);background:rgba(251,113,133,.10)}
+.hnum{margin-top:8px;line-height:1}
+.hnum b{
+  font-size:38px;font-weight:750;letter-spacing:-.04em;font-variant-numeric:tabular-nums;
+  background:linear-gradient(94deg,var(--dn),var(--dn2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.hnum.up b{background:linear-gradient(94deg,var(--up),var(--up2));-webkit-background-clip:text;background-clip:text}
+.hm{font-size:10.5px;color:var(--ink-3);margin-top:7px;white-space:nowrap}
+.hm b{color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+
+.hero-periods{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:center;
+  padding:0 20px;min-width:0;border-left:1px solid var(--line);
+}
+.pd{
+  min-width:0;padding:9px 11px;border-radius:14px;background:var(--pill);border:1px solid var(--line);
+}
+.pd>span{display:block;font-size:14px;letter-spacing:.01em;color:var(--ink-2);margin-bottom:5px;white-space:nowrap}
+.pv{display:flex;align-items:baseline;gap:5px;font-size:16.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pv em{font-style:normal;font-size:12.5px;color:var(--ink-3);line-height:1}
+.pv b{font-weight:600;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis}
+.pv.dn b{color:var(--dn)} .pv.up b{color:var(--up)}
+.pd.tot b{font-size:22px;font-weight:700;color:var(--ink);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.hero-live{
+  display:flex;flex-direction:column;justify-content:center;gap:7px;
+  padding-left:20px;border-left:1px solid var(--line);min-width:0;
+}
+.lt{font-size:13.5px;letter-spacing:.07em;color:var(--ink-2);text-transform:uppercase;margin-bottom:2px}
+.lp{
+  display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:12px;
+  background:var(--pill);border:1px solid var(--line);font-size:15px;color:var(--ink-2);
+  min-width:0;white-space:nowrap;
+}
+.lp b{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink);margin-left:auto;white-space:nowrap}
+.lp.dn b{color:var(--dn)} .lp.up b{color:var(--up)}
+.ln{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-3);margin-top:3px}
+.pulse{width:6px;height:6px;border-radius:50%;background:var(--good);animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+
+/* ── 面板网格 ── */
+#panels{
+  position:relative;flex:1 1 0;min-height:0;margin:-7px;
+  display:grid;gap:0;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-template-rows:repeat(48,minmax(0,1fr));
+}
+#panels>.gitem{margin:7px;min-width:0;min-height:0;overflow:hidden;position:relative}
+
+.ph{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:13px 18px;border-bottom:1px solid var(--line);flex:0 0 auto;
+}
+.pdot{
+  width:8px;height:8px;border-radius:50%;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--dn),var(--dn2));box-shadow:0 0 12px var(--dn);
+}
+.pdot.g{background:linear-gradient(135deg,var(--up),var(--up2));box-shadow:0 0 12px var(--up)}
+.pdot.a{background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 12px var(--accent)}
+.ph h2{font-size:13.5px;font-weight:650;letter-spacing:.01em;white-space:nowrap}
+.ph-tag{
+  font-size:10px;padding:2px 8px;border-radius:999px;color:var(--ink-2);
+  background:var(--pill);border:1px solid var(--line);white-space:nowrap;
+}
+.ph-hint{font-size:10px;color:var(--ink-3);white-space:nowrap}
+.ph-r{margin-left:auto;display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+
+.legend{display:flex;align-items:center;gap:12px;font-size:10.5px;color:var(--ink-2)}
+.legend>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block;flex:0 0 auto}
+.legend .ld{background:linear-gradient(90deg,var(--dn),var(--dn2));box-shadow:0 0 8px var(--dn)}
+.legend .lu{background:linear-gradient(90deg,var(--up),var(--up2));box-shadow:0 0 8px var(--up)}
+.cwin{
+  font-size:10px;color:var(--ink-2);padding:3px 9px;border-radius:999px;
+  background:var(--pill);border:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.btn{
+  font-size:10.5px;font-weight:600;color:var(--ink-2);padding:5px 11px;border-radius:999px;
+  background:var(--pill);border:1px solid var(--line);cursor:pointer;transition:.16s;white-space:nowrap;
+}
+.btn:hover{color:var(--ink);border-color:var(--line-2);background:rgba(255,255,255,.08);
+  border-color:var(--hv-bd);background:var(--hv-bg)}
+
+/* ── 曲线 ── */
+.chartWrap{position:relative;flex:1 1 auto;min-height:150px;margin:0 6px;padding:8px 0 0}
+#flow{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+.tip{
+  position:absolute;pointer-events:none;transform:translate(-50%,-118%);
+  padding:7px 10px;font-size:10.5px;line-height:1.55;white-space:nowrap;color:var(--tip-ink);
+  background:var(--tip-bg);border:1px solid var(--line-2);border-radius:10px;
+  box-shadow:0 16px 34px -16px rgba(0,0,0,.7);z-index:3;
+}
+.tip .tt{opacity:.6;margin-bottom:1px}
+/* 柱状图的悬浮提示：柱子图散落在卡片/抽屉/历史页里，父级没有定位上下文，
+   统一挂到 body 上用 fixed，位置按鼠标视口坐标算，夹在窗口内不出去 */
+.tip.bartip{position:fixed;z-index:120;transform:translate(0,-118%)}
+.tip.bartip .tr{display:flex;gap:8px;justify-content:space-between}
+.tip.bartip .tr i{opacity:.62;font-style:normal}
+.tip.bartip .tr b{font-weight:600}
+.brushWrap{
+  height:34px;margin:6px 18px 0;flex:0 0 auto;border-radius:12px;overflow:hidden;
+  background:var(--pill);border:1px solid var(--line);
+}
+#brush{width:100%;height:100%;display:block;cursor:ew-resize}
+.cfoot{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px 12px;
+  margin:10px 18px 14px;flex:0 0 auto;
+}
+.cstat{min-width:0}
+.cstat span{display:block;font-size:9px;letter-spacing:.06em;color:var(--ink-3);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cstat b{font-size:12px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font-variant-numeric:tabular-nums}
+.cstat.u b{color:var(--up)} .cstat.d b{color:var(--dn)}
+
+/* ── 环形速率表 ── */
+.rings{
+  flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);gap:8px;
+  padding:10px 14px 14px;place-items:stretch center;
+}
+.ringbox{position:relative;min-width:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ringwrap{position:relative;width:100%;max-width:190px;aspect-ratio:1;flex:0 0 auto;margin:0 auto}
+.ring{width:100%;height:100%;display:block;overflow:visible}
+.ring-track{fill:none;stroke:var(--line);stroke-width:11}
+.ring-fill{
+  fill:none;stroke-width:11;stroke-linecap:round;
+  stroke-dasharray:527.79;stroke-dashoffset:527.79;
+  transform:rotate(-90deg);transform-origin:100px 100px;transform-box:view-box;
+  transition:stroke-dashoffset .65s cubic-bezier(.2,.7,.3,1);
+}
+#arcB{filter:drop-shadow(0 0 5px var(--dn))}
+#arcG{filter:drop-shadow(0 0 5px var(--up))}
+#rgB .s1{stop-color:var(--dn)} #rgB .s2{stop-color:var(--dn2)}
+#rgG .s1{stop-color:var(--up)} #rgG .s2{stop-color:var(--up2)}
+/* 光点：只能让 CSS 的 transform-origin 决定绕哪个点转。
+   一旦同时用 SVG 属性的 rotate(a 100 100)，origin 会被叠加两次，
+   旋转中心变成 (200,200)，点就飞到环外面去了。 */
+.ring-dot{transform-box:view-box;transform-origin:100px 100px;transition:transform .65s cubic-bezier(.2,.7,.3,1)}
+.ring-dot circle{fill:var(--dn);stroke:var(--surface-strong);stroke-width:2}
+#needleG circle{fill:var(--up)}
+.ring-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;pointer-events:none}
+.ring-c b{font-size:23px;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap}
+.ring-c b small{font-size:9px;font-weight:500;color:var(--ink-3);letter-spacing:0;margin-left:2px}
+#gvB{color:var(--dn)} #gvG{color:var(--up)}
+.ring-c span{font-size:9.5px;color:var(--ink-3);padding:1px 7px;border-radius:999px;background:var(--pill);border:1px solid var(--line)}
+.ring-l{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:190px;margin-top:2px;flex-wrap:wrap}
+.ring-l span{font-size:10.5px;color:var(--ink-2);font-weight:600}
+.ring-l span::after{content:"·";color:var(--ink-3);margin-left:8px;font-weight:400}
+.ring-l em{font-style:normal;font-size:9px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── 列表行 ── */
+.cgrid{display:flex;flex-direction:column;gap:2px;padding:8px 10px 10px;counter-reset:row}
+.empty{padding:30px 10px;text-align:center;color:var(--ink-3);font-size:11px}
+.ecard{
+  display:grid;grid-template-columns:34px minmax(120px,280px) minmax(60px,1fr) auto;
+  align-items:center;gap:12px;padding:6px 10px;border-radius:14px;
+  min-width:0;transition:background .15s,transform .15s;position:relative;
+}
+.ecard:hover{background:var(--row-hover);background:var(--hv-bg2);
+  box-shadow:0 0 0 1px var(--hv-bd2) inset}
+.ecard.click{cursor:pointer}
+.ecard.click:hover{transform:translateX(2px)}
+.av{
+  width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;
+  color:#fff;font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:0;
+  box-shadow:0 8px 18px -10px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.3);
+}
+.av.container{background:var(--avc)}
+.av.service{background:var(--avs)}
+.av.app{background:var(--ava)}
+/* 「其他（未归因）」：横向虚线灰卡，明确不是某个具体进程 */
+.av.other{background:linear-gradient(135deg,#475569,#64748b);filter:saturate(.55)}
+.tag.other{color:var(--k4);background:var(--k4bg);border-color:var(--k4bd)}
+.ecard.otherish .ebar i{opacity:.55}
+.av.zero{background:linear-gradient(135deg,#475569,#334155)}
+.eh{display:flex;align-items:center;gap:8px;min-width:0}
+.st{width:6px;height:6px;border-radius:50%;flex:0 0 auto;display:inline-block}
+.st.on{background:var(--good);box-shadow:0 0 8px var(--good)}
+.st.off{background:var(--ink-3);opacity:.5}
+.tag{
+  font-size:9px;line-height:1.7;padding:0 6px;border-radius:999px;flex:0 0 auto;
+  white-space:nowrap;font-weight:600;letter-spacing:.02em;border:1px solid transparent;
+}
+.tag.container{color:var(--k1);background:var(--k1bg);border-color:var(--k1bd)}
+.tag.service{color:var(--k2);background:var(--k2bg);border-color:var(--k2bd)}
+.tag.app{color:var(--k3);background:var(--k3bg);border-color:var(--k3bd)}
+.en{font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;letter-spacing:.01em}
+.ebar{height:6px;border-radius:999px;background:var(--pill);overflow:hidden;display:flex;min-width:36px;border:1px solid var(--line)}
+.ebar i{display:block;height:100%}
+.ebar .b1{background:linear-gradient(90deg,var(--dn),var(--dn2));box-shadow:0 0 12px rgba(56,189,248,.35)}
+.ebar .b2{background:linear-gradient(90deg,var(--up),var(--up2));box-shadow:0 0 12px rgba(251,191,36,.3)}
+.ev{display:flex;align-items:baseline;gap:10px;justify-content:flex-end;font-size:11.5px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ev .d{color:var(--dn)} .ev .u{color:var(--up)}
+.ecard.zero .ev .d,.ecard.zero .ev .u,.ev.zero .d,.ev.zero .u{color:var(--ink-3)}
+
+/* 明细行 */
+.ecard.ent{
+  grid-template-columns:34px var(--nameW) minmax(0,1fr) var(--footW);
+  padding:8px 14px;border-radius:14px;
+}
+.ecard.ent .eh{gap:8px}
+.ecard.ent .efoot{font-size:9.5px;color:var(--ink-3);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emetrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;min-width:0}
+.em{min-width:0;display:flex;flex-direction:column;gap:2px;justify-content:center}
+.em .k{display:flex;align-items:center;gap:5px;min-height:12px;font-size:9px;letter-spacing:.07em;color:var(--ink-3);white-space:nowrap}
+.em .k em{font-style:normal}
+@media (min-width:1200px){#entGrid .em .k em{display:none}}
+.em .k:empty{display:none}
+.em .v{display:flex;align-items:baseline;gap:9px;min-width:0;font-size:11.5px;font-weight:650;white-space:nowrap;flex-wrap:wrap;row-gap:1px;font-variant-numeric:tabular-nums}
+.em.live .v{font-size:12px}
+.em .v .d{color:var(--dn)} .em .v .u{color:var(--up)}
+.em .v.zero .d,.em .v.zero .u{color:var(--ink-3)}
+.em .bar{display:flex;align-items:flex-end;height:4px;margin-top:4px;background:transparent;border-bottom:1px solid var(--line)}
+.em .bar i{display:block;height:3px;border-radius:2px}
+.em .bar .bd{background:linear-gradient(90deg,var(--dn),var(--dn2))}
+.em .bar .bu{background:linear-gradient(90deg,var(--up),var(--up2))}
+.em.mute{opacity:.45}
+.em.sel .k{color:var(--ink-2)}
+.rk{
+  font-style:normal;font-size:8.5px;font-weight:700;line-height:1.5;padding:0 5px;border-radius:999px;
+  color:var(--ink-2);background:var(--pill);border:1px solid var(--line);letter-spacing:.02em;
+}
+.rk.r1{background:linear-gradient(135deg,#fbbf24,#f59e0b);border-color:transparent;color:#1f1300}
+.rk.r2{background:linear-gradient(135deg,#e2e8f0,#94a3b8);border-color:transparent;color:#111827}
+.rk.r3{background:linear-gradient(135deg,#fb923c,#f97316);border-color:transparent;color:#2b1200}
+
+.moreRow{
+  display:flex;align-items:center;gap:9px;padding:9px 14px;margin:2px 0;border-radius:12px;
+  cursor:pointer;font-size:10px;letter-spacing:.03em;color:var(--ink-3);
+  background:var(--pill);border:1px dashed var(--line-2);transition:.15s;
+}
+.moreRow:hover{color:var(--ink);background:var(--row-hover);background:var(--hv-bg2);
+  border-color:var(--hv-bd);box-shadow:0 0 0 1px var(--hv-bd2) inset}
+.moreRow .mr-ar{color:var(--accent);font-weight:600}
+.moreRow .mr-t{color:var(--ink-2);font-size:11px;font-weight:600}
+.moreRow b{color:var(--ink);font-weight:650}
+.moreRow .mr-sum{margin-left:auto;color:var(--ink-3)}
+.moreRow.cold{opacity:.7}
+
+/* ── 明细页 ── */
+#detail{display:flex;flex-direction:column;min-height:0}
+.toolbar{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 2px 12px;flex:0 0 auto;
+}
+.chips{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:3px;border-radius:999px;background:var(--pill);border:1px solid var(--line)}
+.chip{
+  padding:6px 12px;font-size:11.5px;color:var(--ink-2);cursor:pointer;border-radius:999px;
+  transition:.16s;user-select:none;white-space:nowrap;
+}
+.chip:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.chip:hover:not(.on){background:var(--hv-bg);box-shadow:0 0 0 1px var(--hv-bd2) inset}
+.chip.on{
+  color:var(--on-accent);font-weight:600;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  box-shadow:0 8px 18px -12px var(--accent);
+}
+.chip span{font-size:9px;opacity:.65;margin-left:4px;font-variant-numeric:tabular-nums}
+.slab{
+  font-size:8.5px;letter-spacing:.12em;color:var(--ink-3);text-transform:uppercase;
+  padding:0 6px 0 8px;white-space:nowrap;align-self:center;
+}
+.sortchips{padding-left:3px}
+.sortchips .chip{padding:5px 10px;font-size:11px}
+.searchwrap{position:relative;margin-left:auto;display:flex;align-items:center}
+.searchwrap svg{position:absolute;left:11px;width:14px;height:14px;color:var(--ink-3);pointer-events:none}
+.search{
+  width:210px;background:var(--pill);border:1px solid var(--line);border-radius:999px;
+  padding:8px 12px 8px 32px;font-size:12px;font-family:inherit;color:var(--ink);outline:none;
+  transition:.16s;
+}
+.search:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(129,140,248,.15);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 17%,transparent);
+}
+.search::placeholder{color:var(--ink-3)}
+.sw-ctl{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-2);cursor:pointer;white-space:nowrap;user-select:none}
+.sw-ctl input{
+  -webkit-appearance:none;appearance:none;width:30px;height:17px;border-radius:999px;
+  background:var(--line-2);border:0;cursor:pointer;position:relative;transition:.18s;margin:0;
+}
+.sw-ctl input::after{
+  content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;
+  background:#fff;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.3);
+}
+.sw-ctl input:checked{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.sw-ctl input:checked::after{left:15px}
+.hint{font-size:9.5px;color:var(--ink-3);white-space:nowrap}
+
+#entGrid{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:6px 10px 10px;border-radius:22px}
+#entGrid .enthead{
+  position:sticky;top:0;z-index:3;
+  display:grid;grid-template-columns:34px var(--nameW) minmax(0,1fr) var(--footW);
+  align-items:center;gap:12px;padding:10px 14px;
+  background:var(--header-bg);border-bottom:1px solid var(--line);
+  font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+#entGrid .enthead .cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+#entGrid .enthead .foot{text-align:right}
+
+/* ── 历史 ── */
+#hist{min-height:0;overflow-y:auto;padding-bottom:10px}
+.hist{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;align-items:start}
+.hist-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.daypanel{padding:0;overflow:hidden}
+.daylist{max-height:calc(100vh - 250px);overflow-y:auto;padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
+.day{
+  padding:9px 11px;border-radius:12px;cursor:pointer;transition:.15s;
+  border:1px solid transparent;min-width:0;
+}
+.day:hover{background:var(--row-hover)}
+.day:hover:not(.on){background:var(--hv-bg2);border-color:var(--hv-bd2)}
+.day.on{
+  background:linear-gradient(135deg,rgba(129,140,248,.18),rgba(192,132,252,.08));
+  border-color:rgba(129,140,248,.35);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,transparent),
+    color-mix(in srgb,var(--accent2) 8%,transparent));
+  border-color:color-mix(in srgb,var(--accent) 35%,transparent);
+}
+.day .d-day{font-size:11px;color:var(--ink-2);margin-bottom:4px;font-weight:600}
+.day.on .d-day{color:var(--ink)}
+.day .d-sum{display:flex;gap:10px;font-size:10.5px;font-variant-numeric:tabular-nums}
+.day .d-sum .d{color:var(--dn)} .day .d-sum .u{color:var(--up)}
+.chartbox{padding:10px 18px 16px}
+.chartbox canvas{width:100%;display:block}
+.wtag{font-size:9px;color:var(--ink-3);padding:2px 8px;border-radius:999px;background:var(--pill);border:1px solid var(--line);white-space:nowrap}
+.pair{display:flex;gap:44px;flex-wrap:wrap;padding:16px 20px 18px}
+.metric .k{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--ink-3);margin-bottom:6px;letter-spacing:.04em}
+.metric .v{font-size:28px;font-weight:750;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+.dotb{width:7px;height:7px;border-radius:50%;background:var(--dn);box-shadow:0 0 8px var(--dn)}
+.dotg{width:7px;height:7px;border-radius:50%;background:var(--up);box-shadow:0 0 8px var(--up)}
+.panel h2{font-size:13.5px;font-weight:650}
+#dayItems{padding:8px 10px 10px}
+
+/* ── 抽屉 ── */
+.mask{position:fixed;inset:0;background:rgba(6,9,18,.55);z-index:40;animation:fade .18s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.drawer{
+  position:fixed;top:10px;right:10px;bottom:10px;width:min(660px,96vw);z-index:50;
+  display:flex;flex-direction:column;overflow:hidden;border-radius:24px;
+  border:1px solid var(--line-2);box-shadow:0 40px 100px -30px rgba(0,0,0,.8);
+  animation:slide .22s cubic-bezier(.2,.7,.3,1);
+}
+@keyframes slide{from{transform:translateX(30px) scale(.99);opacity:.4}to{transform:none;opacity:1}}
+.drawer[hidden],.mask[hidden]{display:none}
+.dhead{display:flex;align-items:flex-start;gap:12px;padding:20px 22px 16px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.dname{font-size:19px;font-weight:750;letter-spacing:-.02em;word-break:break-all;line-height:1.2}
+.dmeta{font-size:10px;color:var(--ink-3);margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dclose{
+  margin-left:auto;flex:0 0 auto;width:34px;height:34px;display:grid;place-items:center;
+  border-radius:999px;background:var(--pill);border:1px solid var(--line);color:var(--ink-2);
+  font-size:12px;cursor:pointer;transition:.16s;
+}
+.dclose:hover{color:var(--ink);border-color:var(--line-2);background:rgba(255,255,255,.08);
+  border-color:var(--hv-bd);background:var(--hv-bg)}
+.dbody{flex:1 1 auto;overflow-y:auto;padding:18px 22px 30px}
+.dbody::-webkit-scrollbar-thumb{border-color:transparent}
+.dsec{margin-bottom:20px}
+.dsec-h{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.dsec-h::after{content:"";flex:1 1 auto;height:1px;background:var(--line)}
+.mgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.mbox{background:var(--pill);border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
+.mbox span{display:block;font-size:9px;color:var(--ink-3);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbox b{font-size:13px;font-weight:650;color:var(--ink);letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mbox.b b{color:var(--dn)} .mbox.g b{color:var(--up)}
+.mbox.lan b{color:var(--ink-2)} .mbox.wan b{color:var(--ink-3)}
+.rankrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rbox{background:var(--pill);border:1px solid var(--line);border-radius:12px;padding:9px 10px 10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.rbox .t{font-size:9px;letter-spacing:.1em;color:var(--ink-3);margin-bottom:2px;white-space:nowrap}
+.rr{display:flex;align-items:baseline;gap:4px;font-size:9.5px;color:var(--ink-3);white-space:nowrap}
+.rr i{width:5px;height:5px;border-radius:50%;flex:0 0 auto;align-self:center}
+.rr b{margin-left:auto;font-size:10.5px;font-weight:650;color:var(--ink)}
+.rr em{font-style:normal;font-size:8.5px;color:var(--ink-3)}
+.peakline{font-size:10px;color:var(--ink-3);padding:0 0 16px}
+.dpanel{background:transparent;border:0;padding:0;margin:0 0 18px}
+.dpanel h2{font-size:11.5px;font-weight:600;color:var(--ink-2);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.dpanel .lg{margin-left:auto;font-size:9px;color:var(--ink-3);display:flex;align-items:center;gap:5px}
+.dpanel .lg i{width:12px;height:3px;border-radius:2px;display:inline-block}
+.dpanel .lg i.lb{background:linear-gradient(90deg,var(--dn),var(--dn2))}
+.dpanel .lg i.lg2{background:linear-gradient(90deg,var(--up),var(--up2))}
+
+/* ── 布局设置 ── */
+.cfgp{
+  position:fixed;top:10px;right:10px;bottom:10px;width:min(400px,94vw);z-index:60;
+  display:flex;flex-direction:column;overflow:hidden;border-radius:24px;
+  border:1px solid var(--line-2);box-shadow:0 40px 100px -30px rgba(0,0,0,.8);
+  animation:slide .22s cubic-bezier(.2,.7,.3,1);
+}
+.cfgp[hidden]{display:none}
+.cfhead{display:flex;align-items:flex-start;padding:20px 20px 16px;border-bottom:1px solid var(--line)}
+.cftitle{font-size:16px;font-weight:750;letter-spacing:-.01em}
+.cfsub{font-size:10.5px;color:var(--ink-3);margin-top:5px}
+.cfbody{flex:1 1 auto;overflow-y:auto;padding:18px 20px 26px}
+.cfgsec{margin-bottom:24px}
+.cfgrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cfgrow .k{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.cfgnote{font-size:11px;color:var(--ink-3);line-height:1.8}
+.cfgnote b{color:var(--ink-2);font-weight:600}
+.pitem{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;cursor:pointer;transition:.14s;border:1px solid transparent}
+.pitem:hover{background:var(--row-hover);background:var(--hv-bg2);
+  border-color:var(--hv-bd2);box-shadow:0 0 0 1px var(--hv-bd2) inset}
+.pitem.off{opacity:.45}
+.peye{width:12px;height:12px;border-radius:4px;border:1px solid var(--ink-3);cursor:pointer;flex:0 0 auto;transition:.14s}
+.pitem.on .peye{
+  background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;
+  box-shadow:0 0 8px rgba(129,140,248,.5);
+  box-shadow:0 0 8px color-mix(in srgb,var(--accent) 55%,transparent);
+}
+.pname{flex:1 1 auto;font-size:12px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psize{font-size:9px;color:var(--ink-3);white-space:nowrap}
+.cfbtn{
+  width:100%;padding:11px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:var(--on-accent);font-size:12px;font-weight:650;cursor:pointer;transition:.16s;
+  box-shadow:0 14px 30px -16px var(--accent);
+}
+.cfbtn:hover{filter:brightness(1.08)}
+.cfbtn:not(.on):hover{background:var(--hv-bg);border-color:var(--hv-bd)}
+
+/* ── 拖拽 / 缩放 ── */
+.ghost{
+  grid-column:1/span 1;grid-row:1/span 1;margin:7px;border-radius:22px;
+  border:1.5px dashed var(--accent);
+  background:rgba(129,140,248,.10);
+  background:color-mix(in srgb,var(--accent) 12%,transparent);
+  pointer-events:none;z-index:0;
+}
+.ghost.bad{border-color:var(--bad);background:rgba(251,113,133,.10)}
+.gitem.dragging{z-index:20;opacity:.95;box-shadow:0 40px 80px -30px rgba(0,0,0,.8);outline:1.5px solid var(--accent);outline-offset:-1.5px}
+.gitem.dragging.bad{outline-color:var(--bad)}
+.gitem.pressing{outline:1.5px dashed var(--accent);outline-offset:-5px}
+.rz{position:absolute;z-index:8;opacity:0;transition:opacity .16s,background .16s;touch-action:none}
+.rz-e{top:14px;right:0;bottom:14px;width:8px;cursor:ew-resize}
+.rz-s{left:14px;right:14px;bottom:0;height:8px;cursor:ns-resize}
+.rz-se{right:2px;bottom:2px;width:22px;height:22px;cursor:nwse-resize;opacity:.45;border-radius:8px}
+.rz-se::after{content:'';position:absolute;right:5px;bottom:5px;width:7px;height:7px;border-right:1.5px solid var(--ink-3);border-bottom:1.5px solid var(--ink-3);border-radius:0 0 3px 0}
+.gitem:hover .rz{opacity:1}
+.gitem.dragging .rz{opacity:0}
+.rz-e:hover{background:linear-gradient(90deg,rgba(129,140,248,0),rgba(129,140,248,.35));
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 35%,transparent))}
+.rz-s:hover{background:linear-gradient(180deg,rgba(129,140,248,0),rgba(129,140,248,.35));
+  background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--accent) 35%,transparent))}
+.rz-se:hover{background:radial-gradient(circle at 100% 100%,rgba(129,140,248,.4),transparent 70%);
+  background:radial-gradient(circle at 100% 100%,color-mix(in srgb,var(--accent) 40%,transparent),transparent 70%)}
+.gitem:hover .rz-se::after{border-color:var(--accent)}
+body.grid-dragging,body.grid-dragging *{cursor:grabbing!important;user-select:none!important}
+
+/* 面板内滚动条 */
+#liveList::-webkit-scrollbar-thumb,#entGrid::-webkit-scrollbar-thumb,.daylist::-webkit-scrollbar-thumb,.dbody::-webkit-scrollbar-thumb,.cfbody::-webkit-scrollbar-thumb{border-color:transparent}
+#liveList{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 10px 12px}
+
+/* ── 响应式 ── */
+@media (min-width:1200px) and (min-height:640px){
+  body{height:100vh;overflow:hidden}
+  #dash,#detail,#hist{flex:1 1 auto;min-height:0}
+  #dash{overflow:hidden}
+  #detail{display:flex;flex-direction:column;overflow:hidden}
+  #detail #entGrid{flex:1 1 auto;min-height:0}
+  #hist{overflow-y:auto}
+  .ringbox{height:100%}
+  .ringwrap{height:calc(100% - 24px);width:auto;max-height:190px;max-width:100%}
+}
+/* 很矮的窗口：把曲线底部统计压进去，别让卡片裁字 */
+@media (max-height:820px){
+  .chartWrap{min-height:100px}
+  .brushWrap{height:26px;margin-top:4px}
+  .cfoot{margin:6px 16px 8px;gap:4px 10px}
+  .cstat span{font-size:8px}
+  .cstat b{font-size:10.5px}
+  .rank .ph{padding:10px 16px}
+}
+@media (max-height:700px){
+  .topbar{padding:10px 0 8px}
+  .hero{padding:10px 16px}
+  .hnum b{font-size:27px}
+  .hl{font-size:10px}
+  .pd{padding:6px 8px}
+  .hero-live{gap:5px}
+  .lp{padding:5px 9px}
+  .ph{padding:8px 14px}
+  .chartWrap{min-height:70px}
+  .brushWrap{height:24px;margin-top:4px}
+  .cfoot{margin:6px 14px 8px;gap:3px 10px}
+  .cstat b{font-size:10px}
+  .ring-l em{display:none}
+  .rings{padding:6px 10px 8px}
+}
+@media (max-height:900px){
+  .topbar{padding:12px 0 10px}
+  .hero{padding:13px 18px}
+  .hnum b{font-size:32px}
+  .pd{padding:7px 9px}
+  .hero-periods{padding:0 16px}
+  .ph{padding:10px 16px}
+  .cfoot{margin:8px 16px 10px}
+  #dash{gap:12px}
+}
+@media (max-width:1320px){
+  :root{--nameW:calc(206px * var(--cs));--footW:calc(108px * var(--cs))}
+  .ecard.ent{grid-template-columns:34px var(--nameW) minmax(0,1fr)}
+  .ecard.ent .efoot{display:none}
+  #entGrid .enthead{grid-template-columns:34px var(--nameW) minmax(0,1fr)}
+  #entGrid .enthead .foot{display:none}
+  .emetrics{gap:9px}
+  #entGrid .enthead .cols{gap:9px}
+  .em .v{font-size:11px;gap:6px}
+}
+@media (max-width:1180px){
+  .hero{grid-template-columns:minmax(0,1fr) 220px;row-gap:14px}
+  .hero-nums{grid-column:1;grid-row:1}
+  .hero-live{grid-column:2;grid-row:1}
+  .hero-periods{grid-column:1/-1;grid-row:2;border-left:0;border-top:1px solid var(--line);padding:12px 0 0}
+  .ph-hint{display:none}
+  .cfoot{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rings{padding:10px}
+  .ring-c b{font-size:20px}
+}
+@media (max-width:1199px){
+  body{height:auto;min-height:100vh;overflow:auto;padding:0 14px 24px}
+  .ringwrap{height:auto;width:100%;max-width:190px}
+  .topbar{gap:10px;padding:14px 0 10px}
+  .brand{width:100%}
+  .tabs{order:2;width:100%;justify-content:space-between}
+  .tab{flex:1;text-align:center;padding:8px 6px}
+  .topctl{order:3;width:100%;margin-left:0;justify-content:flex-start;gap:6px}
+  .dd-label{display:none}
+  .dd-val{max-width:96px}
+  .dd-trigger{padding:6px 9px;gap:6px}
+  .hero{grid-template-columns:1fr;row-gap:14px;padding:16px 16px 14px}
+  .hero-nums{grid-column:1;grid-row:1;gap:18px}
+  .hero-live{grid-column:1;grid-row:2;flex-direction:row;flex-wrap:wrap;align-items:center;border-left:0;border-top:1px solid var(--line);padding:12px 0 0;gap:8px}
+  .hero-live .lt{width:100%;margin:0}
+  .lp{flex:1 1 130px}
+  .ln{margin-left:auto}
+  .hero-periods{grid-column:1;grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:12px}
+  #panels{display:flex;flex-direction:column;gap:14px;margin:0;flex:none}
+  #panels>.gitem{margin:0;flex:0 0 auto}
+  .chartCard{height:420px}
+  .gauges{height:auto}
+  .rings{padding:16px;max-width:420px;margin:0 auto}
+  .ringbox{max-width:190px}
+  .rank{height:auto;max-height:none}
+  #liveList{overflow:visible}
+  .rz,.ghost{display:none}
+  .ecard.ent{grid-template-columns:30px minmax(0,1fr);gap:6px 10px;padding:10px 12px}
+  #entGrid .enthead{display:none}
+  .ecard.ent .av{grid-row:1;grid-column:1}
+  .ecard.ent .eh{grid-column:2}
+  .ecard.ent .emetrics{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+  .ecard:not(.ent){grid-template-columns:30px minmax(0,1fr) auto;gap:9px}
+  .ecard:not(.ent) .ebar{display:none}
+  .toolbar{gap:9px}
+  .searchwrap{margin-left:0;width:100%}
+  .search{width:100%}
+  .hist{grid-template-columns:1fr}
+  .daylist{max-height:216px}
+  .mgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rankrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .drawer{top:0;right:0;bottom:0;width:100vw;border-radius:0;border:0}
+  .dbody{padding-bottom:60px}
+  .cfgp{top:0;right:0;bottom:0;width:100vw;max-width:430px;border-radius:0}
+  .cfoot{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:560px){
+  /* 口径条 7 个胶囊（今日/本周/本月/累计 ｜ 合计/下载/上传）在手机上差 8px 就放不下，
+     「上传」被挤到第二行。收紧内边距与间隙，一行刚好落进 390/360 的宽度。 */
+  .rankbar{padding:3px;gap:2px}
+  .rankbar .chip{padding:6px 9px;font-size:11px}
+  .rankbar .vsep{margin:0 3px}
+  h1{font-size:16px}
+  .ver{display:none}
+  .hnum b{font-size:30px}
+  .hero-nums{gap:14px}
+  .pd{padding:7px 8px}
+  .pd>span{font-size:10.5px}
+  .pv{font-size:12px}
+  .pd.tot b{font-size:17px}
+  .lp b{font-size:17px}
+  .lt{font-size:11.5px}
+  .ln{font-size:11.5px}
+  .tabs{border-radius:16px;flex-wrap:nowrap;overflow-x:auto}
+  .tab{font-size:11.5px;padding:7px 4px}
+  .hero-periods{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ph{flex-wrap:wrap}
+  .ph-r{margin-left:0}
+  .ph .legend{display:none}
+  .cfoot{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rankrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mr-sum{display:none}
+  .dname{font-size:16px}
+}
+/* 极窄屏（≤374，如 360/320 的小米、荣耀）：这一排 4 个控件加起来宽过容器，
+   去掉三个胶囊里的装饰图标腾出 60px，保证「布局与显示」不被换行顶下去。
+   文字本身已经能说明是什么（全部流量 / enp1s0 / 夜航），图标只是修饰。 */
+@media (max-width:359px){
+  /* 320~359 再窄一档：间隙压到 1px、内边距收到 7px，分隔线保留但收窄留白，
+     否则「累计」和「合计」会粘在一起分不清两组 */
+  .rankbar{gap:1px}
+  .rankbar .chip{padding:6px 7px}
+  .rankbar .vsep{margin:0 2px}
+}
+@media (max-width:374px){
+  .topctl .dd-ic{display:none}
+}
+/* ══════════════════ 应用明细 v2：一行一主值 ══════════════════ */
+#detail{display:flex;flex-direction:column;min-height:0}
+#detail .toolbar{gap:8px;padding:0 2px 10px}
+.rankbar .vsep{width:1px;height:18px;background:var(--line);margin:0 5px;flex:0 0 auto}
+.listcard{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:0;overflow:hidden}
+.listsum{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px 18px;border-bottom:1px solid var(--line);flex:0 0 auto;
+  font-size:11px;color:var(--ink-3);
+}
+.listsum b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.listsum .lsr{color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#entGrid{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 10px 12px;
+  background:none;border:0;border-radius:0;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.ecard.ent{
+  grid-template-columns:26px 34px minmax(140px,240px) minmax(120px,1fr) 150px;
+  align-items:center;gap:12px;padding:9px 14px;border-radius:12px;
+}
+.ecard.ent:hover{background:var(--row-hover);background:var(--hv-bg2);
+  box-shadow:0 0 0 1px var(--hv-bd2) inset}
+.ecard.ent .eh{min-width:0}
+.pos{font-size:10.5px;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.pos.top1{color:var(--rk1)}
+.pos.top2{color:var(--rk2)}
+.pos.top3{color:var(--rk3)}
+.ev2{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0}
+.ev2 b{font-size:13.5px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ev2 .split{display:flex;gap:8px;font-size:9.5px;color:var(--ink-3);white-space:nowrap}
+.ev2 .split .d{color:var(--dn)} .ev2 .split .u{color:var(--up)}
+.ev2.rx b{color:var(--dn)} .ev2.tx b{color:var(--up)}
+.ecard.ent.zero{opacity:.55}
+.vbar{height:7px;border-radius:6px;background:var(--pill);border:1px solid var(--line);overflow:hidden}
+.vbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.vbar.rx i{background:linear-gradient(90deg,var(--dn),var(--dn2))}
+.vbar.tx i{background:linear-gradient(90deg,var(--up),var(--up2))}
+
+/* ══════════════════ 历史 v2：日期条 + 大图 + 趋势 + Top ══════════════════ */
+.histbar{display:flex;align-items:center;gap:6px;padding:6px;margin-bottom:14px;overflow:hidden}
+.hbtn{
+  width:34px;height:34px;flex:0 0 auto;border-radius:999px;background:var(--pill);
+  border:1px solid var(--line);color:var(--ink-2);font-size:16px;line-height:1;
+  display:grid;place-items:center;cursor:pointer;transition:.15s;
+}
+.hbtn:hover{color:var(--ink);border-color:var(--line-2)}
+.hbtn:not(:disabled):hover{border-color:var(--hv-bd);background:var(--hv-bg)}
+.hbtn:disabled{opacity:.3;cursor:default}
+.daystrip{flex:1 1 auto;display:flex;gap:6px;overflow-x:auto;padding:2px;min-width:0;scrollbar-width:none}
+.daystrip::-webkit-scrollbar{height:0}
+.daychip{flex:0 0 auto;min-width:82px;padding:7px 11px;border-radius:12px;background:var(--pill);border:1px solid transparent;cursor:pointer;transition:.15s}
+.daychip b{display:block;font-size:11px;font-weight:650;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.daychip span{display:block;font-size:9.5px;color:var(--ink-3);margin-top:2px}
+/* 悬停 = 预选：给一个比 on 弱一档的 accent 底 + 描边，让人先看到「点它就是这样」 */
+.daychip:hover{
+  background:var(--row-hover);
+  background:var(--hv-bg);
+  border-color:var(--hv-bd);
+  box-shadow:0 0 0 1px var(--hv-bd2) inset;
+}
+.daychip:hover:not(.on) b{color:var(--ink)}
+.daychip:hover:not(.on) span{color:var(--ink-2)}
+.daychip.on{background:linear-gradient(135deg,rgba(129,140,248,.22),rgba(192,132,252,.08));
+  border-color:rgba(129,140,248,.45);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,transparent),
+    color-mix(in srgb,var(--accent2) 8%,transparent));
+  border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.daychip.on b{color:var(--ink)}
+.histgrid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:stretch}
+.daycard{grid-column:1;grid-row:1;padding:22px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.chistcard{grid-column:2;grid-row:1;display:flex;flex-direction:column;overflow:hidden}
+.chistcard .chartbox{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+.weekcard{grid-column:1/-1;grid-row:2;display:flex;flex-direction:column;overflow:hidden}
+.topcard{grid-column:1/-1;grid-row:3;display:flex;flex-direction:column;overflow:hidden}
+.dc-head{display:flex;align-items:baseline;gap:8px}
+.dc-date{font-size:13px;font-weight:650;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.dc-week{font-size:10px;color:var(--ink-3)}
+.dc-big{display:flex;align-items:baseline;gap:8px;margin:2px 0}
+.dc-big b{
+  font-size:40px;font-weight:750;letter-spacing:-.045em;line-height:1;
+  background:linear-gradient(94deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums;
+}
+.dc-big span{font-size:10px;color:var(--ink-3)}
+.dc-split{display:flex;gap:16px;font-size:10.5px;color:var(--ink-3)}
+.dc-split b{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+.dc-split .d b{color:var(--dn)} .dc-split .u b{color:var(--up)}
+.dc-delta{
+  display:inline-flex;align-items:center;gap:5px;align-self:flex-start;
+  font-size:10px;font-weight:600;padding:2px 8px;border-radius:999px;
+  background:var(--pill);border:1px solid var(--line);color:var(--ink-3);
+}
+.dc-delta em{font-style:normal;font-weight:400;color:var(--ink-3)}
+.dc-delta.up{color:var(--good);border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.10)}
+.dc-delta.down{color:var(--bad);border-color:rgba(251,113,133,.3);background:rgba(251,113,133,.10)}
+/* 切换日期时数字先淡下去：标题已经换好了，用户能看到「点到了」，而不是一片没反应 */
+.daycard .dc-big,.daycard .dc-split,.daycard .dc-delta{transition:opacity .12s ease}
+.daycard.is-loading .dc-big,.daycard.is-loading .dc-split,.daycard.is-loading .dc-delta{opacity:.35}
+.chips.mini{padding:2px;border-radius:999px}
+.chips.mini .chip{padding:4px 10px;font-size:10px}
+.cgrid.cols2{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;padding:8px 12px 12px}
+.cgrid.cols2 .ecard{padding:5px 8px}
+/* Top 10 按名次竖着读：左列 1–5，右列 6–10（列优先填充，5 行固定）。
+   窄屏 cols2 已经是单列，这里用 min-width 兜住，免得 6 条以后被挤到看不见的第三列。 */
+@media (min-width:1200px){
+  .cgrid.cols2.bycol{grid-auto-flow:column;grid-template-rows:repeat(5,auto)}
+}
+
+@media (max-width:1199px){
+  .histbar{padding:5px}
+  .histgrid{grid-template-columns:1fr;gap:12px}
+  .daycard{grid-column:1;grid-row:1;padding:18px}
+  .chistcard{grid-column:1;grid-row:2}
+  .weekcard{grid-column:1;grid-row:3}
+  .topcard{grid-column:1;grid-row:4}
+  .ecard.ent{
+    grid-template-columns:24px 30px minmax(0,1fr) auto;
+    grid-template-areas:"pos av name val" "bar bar bar bar";
+    gap:5px 9px;padding:9px 12px;
+  }
+  .ecard.ent .pos{grid-area:pos;align-self:center;text-align:center}
+  .ecard.ent .av{grid-area:av;align-self:center}
+  .ecard.ent .eh{grid-area:name}
+  .ecard.ent .ev2{grid-area:val}
+  .ecard.ent .vbar{grid-area:bar;width:100%}
+  .listsum{padding:11px 14px;flex-wrap:wrap;gap:4px 10px}
+  .cgrid.cols2{grid-template-columns:1fr}
+  #entGrid{overflow:visible}
+}
+@media (max-width:560px){
+  /* 中文名比原来的英文容器名长一截，窄屏上把「容器/服务/应用」标签收起来，
+     名字才不会被截成「qBittorrent 下…」。分类在筛选条和头像颜色里已经区分了。 */
+  .ecard.ent .eh .tag{display:none}
+  .ecard.ent .en{font-size:12px}
+  .daychip{min-width:72px;padding:6px 9px}
+  .daycard{padding:16px}
+  .dc-big b{font-size:34px}
+  .hbtn{width:30px;height:30px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
+/* 降级提示：容器归因不可用时必须明说，否则「列表只剩系统服务」会被当成正常数据 */
+.degraded{
+  max-width:760px;margin:12px auto 0;padding:9px 15px;border-radius:11px;
+  background:rgba(245,158,11,.96);color:#1c1503;
+  font-size:13px;font-weight:600;line-height:1.45;text-align:center;
+  box-shadow:0 8px 20px rgba(0,0,0,.22);
+}
+@media (max-width:560px){.degraded{font-size:12px;padding:8px 12px;margin:10px 12px 0}}
+</style>
+<script>
+/* 尽早应用主题，避免刷新时闪一下默认色；?theme=xxx 可强制指定并记住 */
+try{
+  var _valid = ['night','abyss','forest','ember','neon','dawn','cloud','dune','mono','glass'];
+  var _q = new URLSearchParams(location.search).get('theme');
+  var _t = _q || localStorage.getItem('netflow.theme.v1') || 'night';
+  if(_valid.indexOf(_t) < 0) _t = 'night';
+  if(_q && _valid.indexOf(_q) >= 0) localStorage.setItem('netflow.theme.v1', _q);
+  document.documentElement.setAttribute('data-theme', _t);
+}catch(e){}
+</script>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2.5 12h4.2l2.6-6.4 4 12.8L16.4 12h5.1"/>
+      </svg>
+    </div>
+    <div class="btxt">
+      <div class="bline">
+        <h1>NAS 流量监控</h1>
+        <span class="ver" id="ver" title="netflow-monitor 版本">v—</span>
+      </div>
+      <div class="sub"><i class="livedot"></i><span id="sub">—</span></div>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <div class="tab on" data-view="dash" role="tab">仪表盘</div>
+    <div class="tab" data-view="detail" role="tab">应用明细</div>
+    <div class="tab" data-view="hist" role="tab">历史记录</div>
+  </nav>
+
+  <div class="topctl">
+    <div class="dd" id="netSel">
+      <button class="dd-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+        <svg class="dd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+        <span class="dd-label">网络</span>
+        <span class="dd-val">全部流量</span>
+        <svg class="dd-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="dd-menu" role="listbox"></div>
+    </div>
+    <div class="dd" id="ifaceSel">
+      <button class="dd-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+        <svg class="dd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 7v4M10 7v4M14 7v4M18 7v4M6 13h.01M10 13h.01M14 13h.01M18 13h.01"/></svg>
+        <span class="dd-label">网口</span>
+        <span class="dd-val">—</span>
+        <svg class="dd-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="dd-menu" role="listbox"></div>
+    </div>
+    <div class="dd" id="themeSel">
+      <button class="dd-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+        <svg class="dd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 7h5M12 12h7M12 17h4"/></svg>
+        <span class="dd-label">主题</span>
+        <span class="dd-val">夜航</span>
+        <svg class="dd-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="dd-menu" role="listbox"></div>
+    </div>
+    <button class="iconbtn" id="cfgOpen" type="button" title="布局与显示" aria-label="布局与显示">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<div id="degraded" class="degraded" hidden role="status"></div>
+
+<!-- ══════════ 仪表盘 ══════════ -->
+<div id="dash">
+  <section class="hero card" aria-label="流量总览">
+    <div class="hero-nums">
+      <div class="hcell">
+        <div class="hl"><i class="dot dn"></i>今日下载<span class="delta" id="dnDelta"></span></div>
+        <div class="hnum"><b id="dnToday">—</b></div>
+        <div class="hm">累计 <b id="dnAll">—</b></div>
+      </div>
+      <div class="hcell">
+        <div class="hl"><i class="dot up"></i>今日上传<span class="delta" id="upDelta"></span></div>
+        <div class="hnum up"><b id="upToday">—</b></div>
+        <div class="hm">累计 <b id="upAll">—</b></div>
+      </div>
+    </div>
+
+    <div class="hero-periods">
+      <div class="pd">
+        <span>昨日</span>
+        <div class="pv dn"><em>↓</em><b id="dnYest">—</b></div>
+        <div class="pv up"><em>↑</em><b id="upYest">—</b></div>
+      </div>
+      <div class="pd">
+        <span>本周</span>
+        <div class="pv dn"><em>↓</em><b id="dnWeek">—</b></div>
+        <div class="pv up"><em>↑</em><b id="upWeek">—</b></div>
+      </div>
+      <div class="pd">
+        <span>本月</span>
+        <div class="pv dn"><em>↓</em><b id="dnMonth">—</b></div>
+        <div class="pv up"><em>↑</em><b id="upMonth">—</b></div>
+      </div>
+      <div class="pd tot">
+        <span>总流量</span>
+        <b id="totalAll">—</b>
+      </div>
+    </div>
+
+    <aside class="hero-live">
+      <div class="lt">实时速率</div>
+      <div class="lp dn"><i class="dot dn"></i>下载<b id="rtDn">—</b></div>
+      <div class="lp up"><i class="dot up"></i>上传<b id="rtUp">—</b></div>
+      <div class="ln"><i class="pulse"></i>每 2 秒刷新</div>
+    </aside>
+  </section>
+
+  <div id="panels">
+    <section class="chartCard gitem" data-pid="chart">
+      <div class="ph">
+        <span class="pdot"></span>
+        <h2>实时趋势</h2>
+        <span class="ph-tag" id="cIface">—</span>
+        <div class="ph-r">
+          <div class="legend"><span><i class="ld"></i>下载</span><span><i class="lu"></i>上传</span></div>
+          <span class="cwin" id="cWin">近 5 分</span>
+          <span class="ph-hint">滚轮缩放 · 拖动平移</span>
+          <button class="btn" id="cReset" type="button">重置</button>
+        </div>
+      </div>
+      <div class="chartWrap">
+        <canvas id="flow"></canvas>
+        <div class="tip" id="flowTip" hidden></div>
+      </div>
+      <div class="brushWrap"><canvas id="brush"></canvas></div>
+      <div class="cfoot">
+        <div class="cstat u"><span>总上传</span><b id="fUpSum">—</b></div>
+        <div class="cstat u"><span>平均上传</span><b id="fUpAvg">—</b></div>
+        <div class="cstat u"><span>峰值上传</span><b id="fUpMax">—</b></div>
+        <div class="cstat d"><span>总下载</span><b id="fDnSum">—</b></div>
+        <div class="cstat d"><span>平均下载</span><b id="fDnAvg">—</b></div>
+        <div class="cstat d"><span>峰值下载</span><b id="fDnMax">—</b></div>
+      </div>
+    </section>
+
+    <div class="gauges gitem" data-pid="gauges">
+      <div class="ph">
+        <span class="pdot g"></span>
+        <h2>实时速率</h2>
+        <span class="ph-hint">量程随峰值自适应</span>
+      </div>
+      <div class="rings">
+        <div class="ringbox">
+          <div class="ringwrap">
+            <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+              <defs>
+                <linearGradient id="rgB" x1="0" y1="0" x2="1" y2="1">
+                  <stop class="s1" offset="0"/><stop class="s2" offset="1"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-track" cx="100" cy="100" r="84"/>
+              <circle id="arcB" class="ring-fill" cx="100" cy="100" r="84" stroke="url(#rgB)"/>
+              <g id="needleB" class="ring-dot"><circle cx="100" cy="16" r="5"/></g>
+            </svg>
+            <div class="ring-c"><b id="gvB">0<small>MB/s</small></b><span id="gpB">0%</span></div>
+          </div>
+          <div class="ring-l"><span>下载</span><em id="gsB">满量程 —</em></div>
+        </div>
+        <div class="ringbox">
+          <div class="ringwrap">
+            <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+              <defs>
+                <linearGradient id="rgG" x1="0" y1="0" x2="1" y2="1">
+                  <stop class="s1" offset="0"/><stop class="s2" offset="1"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-track" cx="100" cy="100" r="84"/>
+              <circle id="arcG" class="ring-fill" cx="100" cy="100" r="84" stroke="url(#rgG)"/>
+              <g id="needleG" class="ring-dot"><circle cx="100" cy="16" r="5"/></g>
+            </svg>
+            <div class="ring-c"><b id="gvG">0<small>MB/s</small></b><span id="gpG">0%</span></div>
+          </div>
+          <div class="ring-l"><span>上传</span><em id="gsG">满量程 —</em></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel rank gitem" data-pid="rank">
+      <div class="ph">
+        <span class="pdot a"></span>
+        <h2>实时占用</h2>
+        <span class="ph-hint">按当前速率排序 · 点击查看详情</span>
+      </div>
+      <div id="liveList" class="cgrid"><div class="empty">等待采样…</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 应用明细 ══════════ -->
+<div id="detail" hidden>
+  <div class="toolbar">
+    <div class="chips">
+      <div class="chip on" data-kind="all">全部 <span id="cAll"></span></div>
+      <div class="chip" data-kind="container">容器 <span id="cCtn"></span></div>
+      <div class="chip" data-kind="service">服务 <span id="cSvc"></span></div>
+      <div class="chip" data-kind="app">应用 <span id="cApp"></span></div>
+    </div>
+    <div class="chips rankbar">
+      <div class="chip on" data-sort="day">今日</div>
+      <div class="chip" data-sort="week">本周</div>
+      <div class="chip" data-sort="month">本月</div>
+      <div class="chip" data-sort="total">累计</div>
+      <span class="vsep" aria-hidden="true"></span>
+      <div class="chip on" data-metric="total">合计</div>
+      <div class="chip" data-metric="down">下载</div>
+      <div class="chip" data-metric="up">上传</div>
+    </div>
+    <div class="searchwrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input class="search" id="q" placeholder="搜索名称…" autocomplete="off">
+    </div>
+    <label class="sw-ctl"><input type="checkbox" id="onlyOn"> 仅看在线</label>
+  </div>
+  <section class="listcard card">
+    <div class="listsum" id="entHint">加载中…</div>
+    <div id="entGrid" class="cgrid">
+      <div class="empty">加载中…</div>
+    </div>
+  </section>
+</div>
+
+<!-- ══════════ 历史 ══════════ -->
+<div id="hist" hidden>
+  <div class="histbar card">
+    <button class="hbtn" id="dayPrev" type="button" aria-label="前一天">‹</button>
+    <div class="daystrip" id="dayList"><div class="empty">加载中…</div></div>
+    <button class="hbtn" id="dayNext" type="button" aria-label="后一天">›</button>
+  </div>
+  <div class="histgrid">
+    <section class="card daycard">
+      <div class="dc-head"><span class="dc-date" id="dayTitle">—</span><span class="dc-week" id="dayWeek"></span></div>
+      <div class="dc-big"><b id="dTotal">—</b><span>总流量</span></div>
+      <div class="dc-split">
+        <span class="d">↓ <b id="dRx">—</b></span>
+        <span class="u">↑ <b id="dTx">—</b></span>
+      </div>
+      <div class="dc-delta" id="dayDelta"></div>
+    </section>
+    <section class="card chistcard">
+      <div class="ph">
+        <span class="pdot"></span>
+        <h2 id="histTitle">每小时分布</h2>
+        <div class="ph-r">
+          <div class="chips mini" id="histMode">
+            <div class="chip on" data-mode="day">当日</div>
+            <div class="chip" data-mode="week">近 7 天日均</div>
+          </div>
+          <div class="legend"><span><i class="ld"></i>下载</span><span><i class="lu"></i>上传</span></div>
+        </div>
+      </div>
+      <div class="chartbox"><canvas id="chart" data-h="210"></canvas></div>
+    </section>
+    <section class="card weekcard">
+      <div class="ph">
+        <span class="pdot g"></span>
+        <h2>近 14 天</h2>
+        <span class="ph-hint">每日总流量</span>
+        <div class="ph-r">
+          <div class="legend"><span><i class="ld"></i>下载</span><span><i class="lu"></i>上传</span></div>
+        </div>
+      </div>
+      <div class="chartbox"><canvas id="wchart" data-h="140"></canvas></div>
+    </section>
+    <section class="card topcard">
+      <div class="ph">
+        <span class="pdot a"></span>
+        <h2>当日 Top 10</h2>
+        <span class="ph-hint">点击查看详情</span>
+        <div class="ph-r">
+          <div class="chips mini" id="topSort">
+            <div class="chip on" data-tsort="total">总量</div>
+            <div class="chip" data-tsort="rx">下载</div>
+            <div class="chip" data-tsort="tx">上传</div>
+          </div>
+        </div>
+      </div>
+      <div id="dayItems" class="cgrid cols2"><div class="empty">—</div></div>
+    </section>
+  </div>
+</div>
+
+<!-- ══════════ 布局设置 ══════════ -->
+<div class="mask" id="cfgMask" hidden></div>
+<aside class="cfgp" id="cfgP" hidden>
+  <div class="cfhead">
+    <div>
+      <div class="cftitle">布局与显示</div>
+      <div class="cfsub">改动即时生效，自动保存在本机浏览器</div>
+    </div>
+    <button class="dclose" id="cfgClose" type="button" aria-label="关闭">✕</button>
+  </div>
+  <div class="cfbody">
+    <section class="cfgsec">
+      <div class="cfgrow"><span class="k">直接调整</span></div>
+      <div class="cfgnote">
+        <b>拉伸</b>：鼠标移到卡片右边缘、下边缘或右下角，出现高亮后拖动。<br>
+        <b>移动</b>：在卡片上按住约 0.3 秒，卡片浮起后拖到空白处；拖到别的卡片上则与它互换位置。
+      </div>
+    </section>
+    <section class="cfgsec">
+      <div class="cfgrow"><span class="k">面板</span></div>
+      <div id="panelList"></div>
+      <div class="cfgnote" style="margin-top:8px">点击方块显示 / 隐藏，隐藏后腾出的空间可用来放大其他卡片</div>
+    </section>
+    <button class="cfbtn" id="cfgReset" type="button">恢复默认布局</button>
+  </div>
+</aside>
+
+<!-- ══════════ 详情抽屉 ══════════ -->
+<div class="mask" id="mask" hidden></div>
+<aside class="drawer" id="drawer" hidden>
+  <div class="dhead">
+    <div style="min-width:0">
+      <div class="dname" id="dName">—</div>
+      <div class="dmeta" id="dMeta">—</div>
+    </div>
+    <button class="dclose" id="dClose" type="button" aria-label="关闭">✕</button>
+  </div>
+  <div class="dbody">
+    <div class="dsec">
+      <div class="dsec-h">总量</div>
+      <div class="mgrid" id="mGrid"></div>
+    </div>
+    <div class="dsec">
+      <div class="dsec-h">名次</div>
+      <div class="rankrow" id="rankRow"></div>
+    </div>
+    <div class="peakline" id="peakLine"></div>
+    <div class="dpanel">
+      <h2>今日逐时 <span class="lg"><i class="lb"></i>下载<i class="lg2"></i>上传</span></h2>
+      <canvas id="cHour" data-h="130"></canvas>
+    </div>
+    <div class="dpanel">
+      <h2>近 30 天 <span class="lg"><i class="lb"></i>下载<i class="lg2"></i>上传</span></h2>
+      <canvas id="cDay" data-h="130"></canvas>
+    </div>
+    <div class="dpanel">
+      <h2>最近 30 分钟（按分钟） <span class="lg"><i class="lb"></i>下载<i class="lg2"></i>上传</span></h2>
+      <canvas id="cMin" data-h="130"></canvas>
+    </div>
+  </div>
+</aside>
+
+<script>
+const $ = id => document.getElementById(id);
+const kindName = {container:'容器', service:'服务', app:'应用', other:'其他'};
+
+function fmt(b){
+  b = Number(b) || 0;
+  if (b < 1024) return b + ' B';
+  const u = ['KB','MB','GB','TB','PB'];
+  let i = -1;
+  do { b /= 1024; i++; } while (b >= 1024 && i < u.length - 1);
+  return (b >= 100 ? b.toFixed(0) : b.toFixed(b >= 10 ? 1 : 2)) + ' ' + u[i];
+}
+function fmtRate(bps){
+  const v = (Number(bps)||0) / 1048576;
+  return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+}
+/* 速率自适应单位：小流量不至于被四舍五入成 0.00 MB/s */
+function fmtSpeed(bps){
+  bps = Number(bps) || 0;
+  if (bps < 1024) return bps > 0 ? bps.toFixed(0) + ' B/s' : '0 B/s';
+  if (bps < 1048576) return (bps / 1024).toFixed(bps < 10240 ? 1 : 0) + ' KB/s';
+  return fmtRate(bps) + ' MB/s';
+}
+function du(rx, tx){ return `${fmt(rx)} / ${fmt(tx)}`; }
+
+/* ── 视图切换 ── */
+const views = {dash:$('dash'), detail:$('detail'), hist:$('hist')};
+
+function switchView(v){
+  if(!views[v]) v = 'dash';
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.view === v));
+  Object.keys(views).forEach(k => views[k].hidden = (k !== v));
+  if (v === 'hist' && !history.loaded) loadDays();
+  if (v === 'hist'){
+    loadWeek();
+    // 面板刚显示时宽度才算得出来，下一帧重画当前模式与 7 天趋势
+    requestAnimationFrame(() => {
+      drawHistChart(); drawWeekTrend();
+      if(history.cur) markDay(history.cur);   // 日期条要滚到选中项
+    });
+  }
+  if (v === 'detail' && !ents.loaded) loadEnts();
+}
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  switchView(t.dataset.view);
+  // 注意：本文件里的 history 是自定义的统计对象，会遮蔽 window.history
+  window.history.replaceState(null, '', '#' + t.dataset.view);
+  window.scrollTo(0, 0);
+});
+
+/* 支持 #detail / #hist / #key=docker:qbittorrent 直接打开 */
+function applyHash(){
+  const h = decodeURIComponent(location.hash.slice(1));
+  if(!h) return;
+  if(h.startsWith('key=')){
+    switchView('detail');
+    openEntity(h.slice(4));
+  }else if(h.startsWith('span=')){
+    // 深链接：指定曲线窗口秒数，例如 #span=60
+    const s = parseFloat(h.slice(5));
+    if(s > 0) FLOW.span = Math.min(86400, Math.max(1, s));
+    switchView('dash');
+  }else{
+    switchView(h);
+  }
+  // hash 与 id 同名会被浏览器当锚点滚动，把 header 顶出视口，强制回到顶部。
+  // 浏览器有时会在脚本之后再补一次锚点滚动，所以多压几次（都很快，用户察觉不到）。
+  const toTop = () => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; };
+  toTop();
+  [40, 160, 320].forEach(ms => setTimeout(toTop, ms));
+}
+window.addEventListener('hashchange', applyHash);
+
+/* ── 速率表 ──
+   不做指针圆盘，改成一条水平量尺：填充长度＝当前值/量程，指针压在填充前沿。
+   量尺上的刻度由 CSS 的 repeating-linear-gradient 画，JS 只写宽度，平滑交给 transition。 */
+
+/* 刻度：按 1/2/3/5/8 档位取整，避免数值抖动导致圆弧忽长忽短。
+   单位是 KB/s，起点 64KB/s——两个方向各自独立量程，
+   否则下载 20KB/s 上传 1.5MB/s 这种极端不对称的情况，
+   小的一侧指针会永远贴在端点上看不出在动。 */
+const GAUGE_MIN = 64 * 1024;
+const NICE_KB = [64,128,256,512,1024,2048,3072,5120,8192,10240,15360,20480,30720,
+                 51200,81920,102400,153600,204800,307200,512000,819200,
+                 1048576,1572864,2097152,3145728,5242880,8388608,10485760];
+/* 注意：本文件另有一个通用 niceCeil()（图表 Y 轴用，定义在后面），
+   函数声明提升会互相覆盖，这里必须用独立名字 */
+function gaugeCeil(bytes){
+  const kb = bytes / 1024;
+  for(const s of NICE_KB) if(kb <= s) return s * 1024;
+  return Math.ceil(kb / 10485760) * 10485760 * 1024;   // 超过 10GB/s 按 10G 进位
+}
+/* 量程：按该方向自身峰值留 1.6 倍余量再取整到档位，使峰值大致落在表盘 6 成处。
+   峰值 90 秒半衰 + 换档最小间隔 6 秒：避免峰值在档位边界抖动时圆弧忽长忽短 */
+const GAUGE_HEADROOM = 1.6;
+const GAUGE_HALFLIFE = 90000;
+const GAUGE_HOLD_DOWN = 20000;    // 降档迟滞：避免峰值在档位边界抖动时圆弧忽长忽短
+const GAUGE = {
+  rx: { peak: 0, t: 0, scale: 0, changed: 0 },
+  tx: { peak: 0, t: 0, scale: 0, changed: 0 },
+};
+function gaugeScale(chan, v){
+  const st = GAUGE[chan];
+  const now = performance.now();
+  if(st.t) st.peak *= Math.pow(0.5, (now - st.t) / GAUGE_HALFLIFE);
+  st.t = now;
+  st.peak = Math.max(st.peak, v || 0);
+  const want = gaugeCeil(Math.max(st.peak * GAUGE_HEADROOM, GAUGE_MIN));
+  if(!st.scale){ st.scale = want; st.changed = now; }
+  else if(want !== st.scale){
+    // 升档立即生效（否则流量超过当前量程时指针会一直顶在最右端等 6 秒），
+    // 降档才需要迟滞，防止在档位边界反复跳
+    const wait = want > st.scale ? 0 : GAUGE_HOLD_DOWN;
+    if(now - st.changed >= wait){ st.scale = want; st.changed = now; }
+  }
+  return st.scale;
+}
+
+/* 量尺：只写目标宽度 / 指针位置，平滑由 CSS transition 完成 */
+const RING_C = 2 * Math.PI * 84;      // 环形仪表周长（半径 84）
+function setGauge(fillId, needleId, valId, bytesPerSec, maxBytes){
+  const pct = Math.max(0, Math.min(1, bytesPerSec / Math.max(1, maxBytes)));
+  const fill = $(fillId), nd = $(needleId);
+  if(fill) fill.style.strokeDashoffset = String(RING_C * (1 - pct));
+  if(nd) nd.style.transform = `rotate(${(pct * 360).toFixed(2)}deg)`;
+  const s = fmtSpeed(bytesPerSec);
+  const m = s.match(/^(.+?)\s(\S+)$/);
+  $(valId).innerHTML = m ? `${m[1]}<small>${m[2]}</small>` : s;
+  const sc = $(valId.replace('gv', 'gs'));
+  if(sc) sc.textContent = '满量程 ' + fmtSpeed(maxBytes);
+  const pc = $(valId.replace('gv', 'gp'));
+  if(pc) pc.textContent = Math.round(pct * 100) + '%';
+}
+
+/* ── 全局网络口径（全部/局域网/外网）── */
+const NET = { scope: 'all' };
+const SCOPE_KEY = 'netflow.scope.v1';
+const SCOPENAME = {all:'全部流量', lan:'局域网', wan:'外网'};
+function loadScope(){
+  try{ const s = localStorage.getItem(SCOPE_KEY); NET.scope = (s==='lan'||s==='wan') ? s : 'all'; }catch(e){}
+  if(typeof netDD !== 'undefined') netDD.value = NET.scope;
+}
+function scopeQ(){ return 'scope=' + NET.scope; }
+function setScope(s){
+  if(!(s==='all'||s==='lan'||s==='wan')) s = 'all';
+  NET.scope = s;
+  try{ localStorage.setItem(SCOPE_KEY, s); }catch(e){}
+  if(typeof netDD !== 'undefined') netDD.value = s;
+  // 重载当前可见页
+  if(!$('dash').hidden){ refreshDash(); loadFlow(); }
+  if(!$('detail').hidden) loadEnts();
+  if(!$('hist').hidden){ history.loaded = false; loadDays(); }
+  // 近 7 天日均受网络口径影响，换口径时作废缓存
+  try{ WEEK.hours = null; WEEK.at = 0; }catch(e){}
+}
+// 从某个时间桶 {rx,tx,lan} 取全局口径下的 (rx,tx)
+function scoped(o){
+  if(!o) return {rx:0, tx:0};
+  if(NET.scope === 'lan') return o.lan ? {rx:o.lan.rx, tx:o.lan.tx} : {rx:0, tx:0};
+  if(NET.scope === 'wan') return o.lan ? {rx:o.rx - o.lan.rx, tx:o.tx - o.lan.tx} : {rx:0, tx:0};
+  return {rx:o.rx, tx:o.tx};
+}
+
+/* ── 自定义下拉组件（网络 / 网口）── */
+function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function createDropdown(root, onChange){
+  const trigger = root.querySelector('.dd-trigger');
+  const valEl = root.querySelector('.dd-val');
+  const menu = root.querySelector('.dd-menu');
+  let items = [], value = '';
+  const curItem = () => items.find(i => i.value === value) || null;
+  function render(){
+    const cur = curItem();
+    valEl.textContent = cur ? cur.label : '—';
+    valEl.classList.toggle('dim', !cur);
+    menu.innerHTML = items.map(it => {
+      const on = it.value === value;
+      const dot = it.dot ? `<i class="dd-dot" style="background:${it.dot};color:${it.dot}"></i>` : '';
+      const sub = it.sub ? `<span class="dd-item-sub">${escAttr(it.sub)}</span>` : '';
+      return `<button type="button" class="dd-item${on?' on':''}" data-v="${escAttr(it.value)}">${dot}<span class="dd-item-label">${escAttr(it.label)}</span>${sub}<svg class="dd-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></button>`;
+    }).join('');
+    menu.querySelectorAll('.dd-item').forEach(b => { b.onclick = () => choose(b.dataset.v); });
+  }
+  function choose(v){
+    if(v === value){ close(); return; }
+    value = v;
+    render();
+    close();
+    if(onChange) onChange(v);
+  }
+  function openMenu(){
+    closeAll();
+    root.classList.add('open');
+    placeMenu();
+    const on = menu.querySelector('.dd-item.on');
+    if(on && on.scrollIntoView) on.scrollIntoView({block:'nearest'});
+  }
+  // 菜单默认贴右边缘（right:0）。手机上触发点靠左时，210px 宽的菜单会整体
+  // 溢出到屏幕左侧被裁掉，只剩右半截白块压在内容上。打开后量一次真实位置，
+  // 溢出就往回收；竖直方向下方空间不够则压高度改成滚动，避免被屏幕底部截断。
+  function placeMenu(){
+    menu.style.right = '';
+    menu.style.maxHeight = '';
+    const pad = 10;
+    const vw = document.documentElement.clientWidth || window.innerWidth || 0;
+    const vh = document.documentElement.clientHeight || window.innerHeight || 0;
+    // 展开动画带 scale(.98)，直接量会得到偏小的宽度；先临时去掉变换再量最终位置
+    const t0 = menu.style.transform;
+    menu.style.transform = 'none';
+    const r = menu.getBoundingClientRect();
+    menu.style.transform = t0;
+    if(r.left < pad){
+      // 左边溢出：贴着触发点左对齐（再夹在视口内），比贴屏幕边缘自然
+      const tr = trigger.getBoundingClientRect();
+      let want = Math.max(pad, Math.min(tr.left, vw - pad - r.width));
+      menu.style.right = (-(want - r.left)).toFixed(1) + 'px';
+    }else if(r.right > vw - pad){
+      menu.style.right = (r.right - (vw - pad)).toFixed(1) + 'px';
+    }
+    const space = vh - r.top - pad;
+    if(r.height > space) menu.style.maxHeight = Math.max(140, space).toFixed(0) + 'px';
+  }
+  function close(){ root.classList.remove('open'); trigger.setAttribute('aria-expanded', 'false'); }
+  trigger.onclick = e => {
+    e.stopPropagation();
+    const open = root.classList.contains('open');
+    open ? close() : openMenu();
+    trigger.setAttribute('aria-expanded', String(!open));
+  };
+  return {
+    get value(){ return value; },
+    set value(v){ value = v; render(); },
+    setItems(list){ items = list || []; if(items.length && !curItem() && items[0]) value = items[0].value; render(); },
+    setValue: choose,
+  };
+}
+function closeAll(){
+  document.querySelectorAll('.dd.open').forEach(d => {
+    d.classList.remove('open');
+    const t = d.querySelector('.dd-trigger');
+    if(t) t.setAttribute('aria-expanded', 'false');
+  });
+}
+document.addEventListener('click', closeAll);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeAll(); });
+// 转屏/改窗口大小后旧位置就失效了，直接收起，避免菜单停在半个屏幕外
+window.addEventListener('resize', closeAll);
+
+/* 实例化两个下拉 */
+const netDD = createDropdown($('netSel'), v => setScope(v));
+netDD.setItems([
+  {value:'all', label:'全部流量', dot:'var(--ink-2)'},
+  {value:'lan', label:'局域网',   dot:'var(--dn)'},
+  {value:'wan', label:'外网',     dot:'var(--up)'},
+]);
+
+const ifaceDD = createDropdown($('ifaceSel'), v => {
+  FLOW.iface = v;
+  $('cIface').textContent = v;
+  FLOW.end = null;
+  FLOW.points = []; FLOW.day = [];
+  loadFlow(); loadBrush(); refreshDash();
+});
+
+/* ── 主题切换 ── */
+const THEME_KEY = 'netflow.theme.v1';
+const THEMES = [
+  {id:'night',  name:'夜航', dot:'#818cf8'},
+  {id:'abyss',  name:'深海', dot:'#22d3ee'},
+  {id:'forest', name:'苔原', dot:'#34d399'},
+  {id:'ember',  name:'熔岩', dot:'#fb923c'},
+  {id:'neon',   name:'霓虹', dot:'#e879f9'},
+  {id:'dawn',   name:'晨光', dot:'#6366f1'},
+  {id:'cloud',  name:'云海', dot:'#3b82f6'},
+  {id:'dune',   name:'沙丘', dot:'#d97706'},
+  {id:'mono',   name:'极简', dot:'#6b7280'},
+  {id:'glass',  name:'玻璃', dot:'#67e8f9'},
+];
+function applyTheme(id){
+  if(!THEMES.some(t => t.id === id)) id = 'night';
+  document.documentElement.setAttribute('data-theme', id);
+  try{ localStorage.setItem(THEME_KEY, id); }catch(e){}
+  if(themeDD) themeDD.value = id;
+}
+const themeDD = createDropdown($('themeSel'), v => { applyTheme(v); COL = null; redrawCharts(); });
+themeDD.setItems(THEMES.map(t => ({value:t.id, label:t.name, dot:t.dot})));
+(function initTheme(){
+  let id = 'night';
+  try{ id = localStorage.getItem(THEME_KEY) || 'night'; }catch(e){}
+  if(!THEMES.some(t => t.id === id)) id = 'night';
+  // ?theme=xxx 只临时覆盖这一次，不写进本地偏好，方便截图和分享特定配色
+  let forced = null;
+  try{ forced = new URLSearchParams(location.search).get('theme'); }catch(e){}
+  if(forced && THEMES.some(t => t.id === forced)) id = forced;
+  themeDD.value = id;
+  document.documentElement.setAttribute('data-theme', id);
+})();
+
+/* ── 仪表盘 ── */
+let DASH = null;
+
+let dashBusy = false;
+// 容器归因整段失效时（docker.sock 失效最常见），页面必须显式告知，
+// 否则列表里只剩几个系统服务，用户会以为「流量凭空少了」。
+function applyDegraded(dg){
+  const el = document.getElementById('degraded');
+  if(!el) return;
+  if(dg && dg.containers){
+    el.textContent = '容器流量统计暂不可用（正在自动恢复）· 当前列表仅含系统服务';
+    el.hidden = false;
+  }else if(!el.hidden){
+    el.hidden = true;
+  }
+}
+async function refreshDash(){
+  if(dashBusy) return;                 // 上一轮还没回来就不叠加
+  dashBusy = true;
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), 6000);
+  try{
+    const q = (FLOW.iface ? ('iface=' + encodeURIComponent(FLOW.iface) + '&') : '') + scopeQ();
+    const r = await fetch('/api/overview?' + q, {signal: ctrl.signal});
+    DASH = await r.json();
+    const d = DASH;
+
+    // 累计/今日这类统计渲染失败不应拖垮仪表盘：单独兜住
+    try{ renderStats(); }catch(e){}
+
+    // 运行时长按天/小时说人话，别让「已运行 4445 分钟」占着状态行
+    const up = Math.max(0, d.uptime | 0);
+    const upTxt = up >= 86400
+      ? `${Math.floor(up / 86400)} 天 ${Math.floor(up % 86400 / 3600)} 小时`
+      : up >= 3600 ? `${Math.floor(up / 3600)} 小时 ${Math.floor(up % 3600 / 60)} 分`
+      : `${Math.floor(up / 60)} 分钟`;
+    $('sub').textContent = `网口 ${d.iface} · ${SCOPENAME[NET.scope]} · 已运行 ${upTxt}`;
+    $('cIface').textContent = d.iface;
+
+    const live = d.live || {rx: 0, tx: 0};
+    // 两个方向各自按自身峰值定量程，小流量一侧的指针也能看出摆动
+    const maxRx = gaugeScale('rx', live.rx);
+    const maxTx = gaugeScale('tx', live.tx);
+    setGauge('arcB','needleB','gvB', live.rx, maxRx);
+    setGauge('arcG','needleG','gvG', live.tx, maxTx);
+
+    renderLive(d.live_top, d.apps_live);
+    applyDegraded(d.degraded);
+  }catch(e){
+    $('sub').textContent = '连接失败，重试中…';
+  }finally{
+    clearTimeout(to);
+    dashBusy = false;
+  }
+}
+
+/* 今日 vs 昨日：给两个大数字配一个环比小徽章（昨日为 0 时不显示，避免除以零） */
+function setDelta(el, today, yest){
+  if(!el) return;
+  const t = Number(today) || 0, yAll = Number(yest) || 0;
+  if(!yAll){ el.textContent = ''; el.className = 'delta'; el.style.display = 'none'; el.title = ''; return; }
+  // 昨日是「全天」累计，今日只走到当前时刻。直接对比的话，每天上午都必然显示 -99%，
+  // 这个徽章就没信息量了。按「已过时长」把昨日折算到同一时段再比（近似均匀分布）。
+  const now = new Date();
+  const elapsed = Math.max((now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400, 1 / 1440);
+  const y = yAll * elapsed;
+  el.style.display = '';
+  const d = (t - y) / y * 100, up = d >= 0, abs = Math.abs(d);
+  el.className = 'delta ' + (up ? 'up' : 'down');
+  el.textContent = (up ? '▲ ' : '▼ ') + (abs > 999 ? '999+' : abs.toFixed(0)) + '%';
+  el.title = 'vs 昨日同期 ' + (up ? '+' : '') + (abs > 999 ? '999+' : d.toFixed(0)) + '%'
+           + '（昨日全天 ' + fmt(yAll) + '，按已过 ' + (elapsed * 100).toFixed(1) + '% 折算）';
+}
+
+function renderStats(){
+  const d = DASH; if(!d) return;
+  $('upToday').textContent = fmt(d.today.tx);
+  $('upYest').textContent = fmt(d.yesterday.tx);
+  $('upWeek').textContent = fmt(d.week.tx);
+  $('upMonth').textContent = fmt(d.month.tx);
+  $('upAll').textContent = fmt((d.total && d.total.tx) || 0);
+  $('dnToday').textContent = fmt(d.today.rx);
+  $('dnYest').textContent = fmt(d.yesterday.rx);
+  $('dnWeek').textContent = fmt(d.week.rx);
+  $('dnMonth').textContent = fmt(d.month.rx);
+  $('dnAll').textContent = fmt((d.total && d.total.rx) || 0);
+  const tt = d.total || {};
+  $('totalAll').textContent = fmt((tt.rx || 0) + (tt.tx || 0));
+  $('rtUp').textContent = fmtSpeed(d.live.tx);
+  $('rtDn').textContent = fmtSpeed(d.live.rx);
+  setDelta($('dnDelta'), d.today.rx, d.yesterday.rx);
+  setDelta($('upDelta'), d.today.tx, d.yesterday.tx);
+}
+
+/* barm：柱条按哪个指标定长，也决定右侧显示哪个数字。
+   total=两段叠加、下载上传都显示；rx=只画下载段、只显示 ↓；tx=只画上传段、只显示 ↑。 */
+function cardHTML(x, kind, valUp, valDn, tot, max, barm){
+  const m = barm || 'total';
+  const cur = m === 'rx' ? (x.rx || 0) : (m === 'tx' ? (x.tx || 0) : tot);
+  const w = max ? Math.min(100, (cur / max) * 100) : 0;
+  const part = m === 'rx' ? 100 : (m === 'tx' ? 0 : (tot ? (x.rx / tot) * 100 : 0));
+  // 两段宽度取两位小数：直接写浮点尾数会出现 1.11022e-16% 这类噪声值
+  const wrx = w * part / 100;
+  const w1 = Math.round(wrx * 100) / 100;                       // 下载段（占柱条 %）
+  const w2 = Math.round((w - wrx) * 100) / 100;                 // 上传段
+  const zero = tot > 0 ? '' : ' zero';
+  const initial = String(x.name || '?').trim().charAt(0);
+  const evals = m === 'rx' ? `<span class="d">↓ ${valDn}</span>`
+              : m === 'tx' ? `<span class="u">↑ ${valUp}</span>`
+              : `<span class="d">↓ ${valDn}</span><span class="u">↑ ${valUp}</span>`;
+  return `<div class="ecard${x.key ? ' click' : ''}${zero}" data-key="${x.key || ''}">
+    <i class="av ${kind}${zero ? ' zero' : ''}">${initial}</i>
+    <div class="eh"><span class="en" title="${x.raw || x.name}">${x.name}</span><span class="tag ${kind}">${kindName[kind] || kind}</span></div>
+    <div class="ebar"><i class="b1" style="width:${w1}%"></i><i class="b2" style="width:${w2}%"></i></div>
+    <div class="ev">${evals}</div>
+  </div>`;
+}
+
+function renderLive(list, apps){
+  const all = [];
+  (list||[]).forEach(x => all.push({...x}));
+  (apps||[]).forEach(x => all.push({...x, kind:'app'}));
+  if(!all.length){ $('liveList').innerHTML = '<div class="empty">暂无流量</div>'; return; }
+  all.sort((a,b)=>(b.rx+b.tx)-(a.rx+a.tx));
+  const max = Math.max(...all.map(x=>x.rx+x.tx), 1);
+  const lvScroll = $('liveList').scrollTop;
+  $('liveList').innerHTML = all.slice(0,24).map(x =>
+    cardHTML(x, x.kind || 'app', fmtSpeed(x.tx), fmtSpeed(x.rx), x.rx + x.tx, max)
+  ).join('');
+  $('liveList').scrollTop = lvScroll;
+  $('liveList').querySelectorAll('.ecard[data-key]').forEach(el=>{
+    if(el.dataset.key) el.onclick = () => openEntity(el.dataset.key);
+  });
+  requestAnimationFrame(fitLiveCards);
+}
+
+/* 列表卡：按单卡真实高度算出能完整放下的整行数，其余隐藏；
+   再让这些行等高（1fr）刚好铺满面板，既不露半张卡，也不留大块空白。
+   排序靠后的实体在「应用明细」页可以看全。 */
+function fitLiveCards(){
+  const lv = $('liveList');
+  const cards = [...lv.querySelectorAll('.ecard')];
+  // 先复位为自然高度，便于测量真实卡片高度
+  lv.style.gridAutoRows = '';
+  lv.style.alignContent = '';
+  if(!cards.length) return;
+  const wide = window.innerWidth >= 1000 && window.innerHeight >= 640;
+  if(!wide){
+    // 窄屏：退回自然高度，纵向堆叠
+    cards.forEach(c => { c.style.display = ''; });
+    return;
+  }
+  cards.forEach(c => { c.style.display = ''; });   // 全部显示以测自然高度
+  const cs = getComputedStyle(lv);
+  const GAP = parseFloat(cs.rowGap) || 0;
+  // 单卡最小行高：取真实内容高度，避免内容高于固定值导致最后一行溢出留缝
+  const MIN = Math.max(24, cards[0].offsetHeight);
+  // 用内容盒高度计算（排除 bottom padding，给右下角缩放手柄让位）
+  const H = lv.clientHeight
+    - (parseFloat(cs.paddingTop) || 0)
+    - (parseFloat(cs.paddingBottom) || 0);
+  if(H < 10) return;
+  const n = Math.max(1, Math.floor((H + GAP) / (MIN + GAP)));
+  cards.forEach((c, i) => { c.style.display = i < n ? '' : 'none'; });
+  lv.style.gridAutoRows = 'minmax(' + MIN + 'px,1fr)';
+  lv.style.alignContent = 'stretch';
+}
+window.addEventListener('resize', () => requestAnimationFrame(fitLiveCards));
+
+/* ── 仪表盘布局：拖拽缩放 + 长按移动，存 localStorage ── */
+const GRID_KEY = 'netflow.grid.v2';
+const COLS = 12, ROWS = 48;          // 网格：12 列 × 48 行（行高按容器等比）
+const PG = [
+  {id:'chart',  sel:'.chartCard', name:'实时趋势'},
+  {id:'gauges', sel:'.gauges',    name:'实时速率'},
+  {id:'rank',   sel:'.rank',      name:'实时占用'},
+];
+const DEFAULT_CELLS = {
+  chart:  {c:1, r:1,  w:12, h:25},
+  gauges: {c:1, r:26, w:4,  h:23},
+  rank:   {c:5, r:26, w:8,  h:23},
+};
+const layout = {cells: JSON.parse(JSON.stringify(DEFAULT_CELLS)), hidden: []};
+
+const panelsEl = $('panels');
+const ghostEl = document.createElement('div');
+ghostEl.className = 'ghost'; ghostEl.hidden = true;
+panelsEl.appendChild(ghostEl);
+
+const pById = id => PG.find(p => p.id === id);
+const elById = id => document.querySelector(pById(id).sel);
+const isHidden = id => layout.hidden.includes(id);
+
+function clampCell(g){
+  const w = Math.max(2, Math.min(COLS, g.w));
+  const h = Math.max(4, Math.min(ROWS, g.h));
+  return {
+    c: Math.min(Math.max(1, g.c), COLS - w + 1),
+    r: Math.min(Math.max(1, g.r), ROWS - h + 1), w, h,
+  };
+}
+function occupancy(except){
+  const s = new Set();
+  PG.forEach(p => {
+    if(p.id === except || isHidden(p.id)) return;
+    const g = layout.cells[p.id];
+    for(let r = g.r; r < g.r + g.h; r++)
+      for(let c = g.c; c < g.c + g.w; c++) s.add(r * 100 + c);
+  });
+  return s;
+}
+function fits(id, g, occ){
+  if(g.c < 1 || g.r < 1 || g.c + g.w - 1 > COLS || g.r + g.h - 1 > ROWS) return false;
+  occ = occ || occupancy(id);
+  for(let r = g.r; r < g.r + g.h; r++)
+    for(let c = g.c; c < g.c + g.w; c++) if(occ.has(r * 100 + c)) return false;
+  return true;
+}
+
+function firstFree(occ, w, h){
+  for(let r = 1; r + h - 1 <= ROWS; r++){
+    for(let c = 1; c + w - 1 <= COLS; c++){
+      let ok = true;
+      for(let rr = r; rr < r + h && ok; rr++)
+        for(let cc = c; cc < c + w; cc++)
+          if(occ.has(rr * 100 + cc)){ ok = false; break; }
+      if(ok) return {c, r, w, h};
+    }
+  }
+  return null;
+}
+/* 载入的布局若有越界或重叠（例如旧数据），自动挪到最近的空位 */
+function sanitize(){
+  const placed = new Set();
+  PG.forEach(p => {
+    let g = clampCell(layout.cells[p.id]);
+    let clash = false;
+    for(let r = g.r; r < g.r + g.h && !clash; r++)
+      for(let c = g.c; c < g.c + g.w; c++) if(placed.has(r * 100 + c)){ clash = true; break; }
+    if(clash){
+      const slot = firstFree(placed, g.w, g.h);
+      if(slot) g = slot;
+    }
+    layout.cells[p.id] = g;
+    for(let r = g.r; r < g.r + g.h; r++)
+      for(let c = g.c; c < g.c + g.w; c++) placed.add(r * 100 + c);
+  });
+}
+
+function loadGrid(){
+  try{
+    const raw = localStorage.getItem(GRID_KEY);
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    if(d && d.cells) PG.forEach(p => {
+      const g = d.cells[p.id];
+      if(g && [g.c, g.r, g.w, g.h].every(n => Number.isFinite(n))) layout.cells[p.id] = clampCell(g);
+    });
+    if(Array.isArray(d.hidden)) layout.hidden = d.hidden.filter(x => PG.some(p => p.id === x));
+  }catch(e){}
+}
+function saveGrid(){ try{ localStorage.setItem(GRID_KEY, JSON.stringify(layout)); }catch(e){} }
+
+function applyGrid(){
+  PG.forEach(p => {
+    const el = elById(p.id);
+    if(!el) return;
+    const g = layout.cells[p.id];
+    el.style.gridColumn = `${g.c} / span ${g.w}`;
+    el.style.gridRow = `${g.r} / span ${g.h}`;
+    el.style.display = isHidden(p.id) ? 'none' : '';
+  });
+  renderPanelList();
+  requestAnimationFrame(fitLiveCards);
+  // 尺寸变了，图表按新宽高重绘
+  window.dispatchEvent(new Event('resize'));
+}
+
+function renderPanelList(){
+  $('panelList').innerHTML = PG.map(p => {
+    const g = layout.cells[p.id], on = !isHidden(p.id);
+    return `<div class="pitem ${on ? 'on' : 'off'}" data-id="${p.id}">
+      <i class="peye" data-act="eye" title="显示 / 隐藏"></i>
+      <span class="pname">${p.name}</span>
+      <span class="psize">${g.w}×${g.h}</span>
+    </div>`;
+  }).join('');
+}
+$('panelList').onclick = e => {
+  const btn = e.target.closest('[data-act="eye"]');
+  if(!btn) return;
+  const id = btn.closest('.pitem').dataset.id;
+  if(isHidden(id)){
+    layout.hidden = layout.hidden.filter(x => x !== id);
+    const g = layout.cells[id];
+    if(!fits(id, g)){
+      const slot = firstFree(occupancy(id), g.w, g.h);
+      if(slot) layout.cells[id] = slot;
+    }
+  }else{
+    layout.hidden = [...layout.hidden, id];
+  }
+  saveGrid(); applyGrid();
+};
+
+/* ── 拖拽引擎 ── */
+let drag = null, pressTimer = null, suppressClick = false;
+
+function metrics(){
+  const r = panelsEl.getBoundingClientRect();
+  return {cw: r.width / COLS, ch: r.height / ROWS};
+}
+function addHandles(){
+  PG.forEach(p => {
+    const el = elById(p.id);
+    if(!el || el.querySelector('.rz')) return;
+    ['e', 's', 'se'].forEach(d => {
+      const i = document.createElement('i');
+      i.className = 'rz rz-' + d;
+      i.dataset.dir = d;
+      el.appendChild(i);
+    });
+  });
+}
+function paintGhost(g, ok){
+  ghostEl.style.gridColumn = `${g.c} / span ${g.w}`;
+  ghostEl.style.gridRow = `${g.r} / span ${g.h}`;
+  ghostEl.classList.toggle('bad', !ok);
+}
+function attachDrag(){
+  window.addEventListener('pointermove', onDragMove);
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+}
+function killCanvasDrag(){
+  // 长按开始时，若图表正处于平移状态，先中断它
+  try{ if(typeof FLOW !== 'undefined' && FLOW) FLOW.dragging = false; }catch(e){}
+  window.__gridDrag = true;
+  document.body.classList.add('grid-dragging');
+}
+
+function startPress(id, card, e){
+  clearTimeout(pressTimer);
+  const sx = e.clientX, sy = e.clientY;
+  let moved = false;
+  card.classList.add('pressing');
+  const cleanup = () => {
+    clearTimeout(pressTimer);
+    card.classList.remove('pressing');
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', cleanup);
+    window.removeEventListener('pointercancel', cleanup);
+  };
+  const onMove = ev => {
+    if(drag) return;
+    if(Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 8){ moved = true; cleanup(); }
+  };
+  pressTimer = setTimeout(() => {
+    if(moved) return;
+    cleanup();
+    beginMove(id, card, sx, sy);
+  }, 300);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', cleanup);
+  window.addEventListener('pointercancel', cleanup);
+}
+
+function beginMove(id, card, sx, sy){
+  const m = metrics(), g = layout.cells[id];
+  drag = {
+    mode:'move', id, el:card, base:{...g}, cw:m.cw, ch:m.ch, x0:sx, y0:sy,
+    originX:(g.c - 1) * m.cw, originY:(g.r - 1) * m.ch,
+    cell:{...g}, valid:true,
+  };
+  card.classList.add('dragging');
+  ghostEl.hidden = false;
+  paintGhost(g, true);
+  killCanvasDrag();
+  attachDrag();
+}
+
+function startResize(id, dir, e){
+  const m = metrics(), g = layout.cells[id], card = elById(id);
+  drag = {
+    mode:'resize', dir, id, el:card, base:{...g}, cw:m.cw, ch:m.ch,
+    x0:e.clientX, y0:e.clientY, cell:{...g}, valid:true,
+  };
+  card.classList.add('dragging');
+  killCanvasDrag();
+  attachDrag();
+  e.preventDefault(); e.stopPropagation();
+}
+
+function placeEl(id){
+  const el = elById(id), g = layout.cells[id];
+  if(!el || !g) return;
+  el.style.gridColumn = `${g.c} / span ${g.w}`;
+  el.style.gridRow = `${g.r} / span ${g.h}`;
+}
+/* 目标区域压到了哪些面板 */
+function hitPanels(id, g){
+  const hits = [];
+  PG.forEach(p => {
+    if(p.id === id || isHidden(p.id)) return;
+    const q = layout.cells[p.id];
+    if(g.c < q.c + q.w && q.c < g.c + g.w && g.r < q.r + q.h && q.r < g.r + g.h) hits.push(p.id);
+  });
+  return hits;
+}
+
+function nudge(id, g){
+  for(let d = 1; d <= 3; d++){
+    const cands = [{...g, r:g.r - d}, {...g, r:g.r + d}, {...g, c:g.c - d}, {...g, c:g.c + d}];
+    for(const c of cands){
+      const cc = clampCell(c);
+      if(cc.c === c.c && cc.r === c.r && fits(id, cc)) return cc;
+    }
+  }
+  return null;
+}
+
+function onDragMove(e){
+  if(!drag) return;
+  const {cw, ch, base} = drag;
+  if(drag.mode === 'move'){
+    const c = Math.round((drag.originX + (e.clientX - drag.x0)) / cw) + 1;
+    const r = Math.round((drag.originY + (e.clientY - drag.y0)) / ch) + 1;
+    let g = clampCell({c, r, w:base.w, h:base.h});
+    let ok = fits(drag.id, g), swapId = null;
+    if(!ok){
+      // 压在一张同尺寸卡片上 → 两者互换位置
+      const hits = hitPanels(drag.id, g);
+      if(hits.length === 1){
+        // 与对方整体交换格子（尺寸也随之互换）
+        const o = layout.cells[hits[0]];
+        ok = true; swapId = hits[0];
+        g = {c:o.c, r:o.r, w:o.w, h:o.h};
+      }
+      if(!ok){
+        const alt = nudge(drag.id, g);
+        if(alt){ g = alt; ok = true; }
+      }
+    }
+    // 互换预览：把对方先挪到自己的原位
+    if(drag.lastSwap && drag.lastSwap !== swapId) placeEl(drag.lastSwap);
+    if(swapId){
+      const mine = layout.cells[drag.id], oel = elById(swapId);
+      if(oel){
+        oel.style.gridColumn = `${mine.c} / span ${mine.w}`;
+        oel.style.gridRow = `${mine.r} / span ${mine.h}`;
+      }
+    }
+    drag.lastSwap = swapId; drag.swap = swapId;
+    drag.cell = g; drag.valid = ok;
+    drag.el.classList.toggle('bad', !ok);
+    drag.el.style.gridColumn = `${g.c} / span ${g.w}`;
+    drag.el.style.gridRow = `${g.r} / span ${g.h}`;
+    paintGhost(g, ok);
+  }else{
+    let w = base.w, h = base.h;
+    if(drag.dir.includes('e')) w = Math.round(base.w + (e.clientX - drag.x0) / cw);
+    if(drag.dir.includes('s')) h = Math.round(base.h + (e.clientY - drag.y0) / ch);
+    w = Math.max(2, Math.min(COLS - base.c + 1, w));
+    h = Math.max(4, Math.min(ROWS - base.r + 1, h));
+    const occ = occupancy(drag.id), g = {c:base.c, r:base.r, w, h};
+    while(g.h > 4 && !fits(drag.id, g, occ)) g.h--;
+    while(g.w > 2 && !fits(drag.id, g, occ)) g.w--;
+    drag.cell = g; drag.valid = true;
+    drag.el.style.gridColumn = `${g.c} / span ${g.w}`;
+    drag.el.style.gridRow = `${g.r} / span ${g.h}`;
+  }
+}
+
+function endDrag(){
+  if(!drag) return;
+  const {id, cell, valid, el} = drag;
+  window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', endDrag);
+  window.removeEventListener('pointercancel', endDrag);
+  el.classList.remove('dragging', 'bad');
+  ghostEl.hidden = true;
+  document.body.classList.remove('grid-dragging');
+  window.__gridDrag = false;
+  if(valid){
+    const mine = {...layout.cells[id]};
+    layout.cells[id] = {...cell};
+    if(drag.swap){                       // 与目标卡片互换
+      layout.cells[drag.swap] = {c:mine.c, r:mine.r, w:mine.w, h:mine.h};
+    }
+  }
+  drag = null;
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 60);
+  saveGrid();
+  applyGrid();
+}
+
+panelsEl.addEventListener('pointerdown', e => {
+  // 窄屏退回纵向堆叠，不参与网格编辑
+  if(e.button !== 0 || window.innerWidth < 1000) return;
+  const card = e.target.closest('.gitem');
+  if(!card) return;
+  const id = card.dataset.pid;
+  const handle = e.target.closest('.rz');
+  if(handle){ startResize(id, handle.dataset.dir, e); return; }
+  if(e.target.closest('button,input,select,textarea,a,.chip,.tab')) return;
+  startPress(id, card, e);
+}, true);
+
+/* 拖完那一下不要触发卡片点击（否则会弹出详情抽屉） */
+panelsEl.addEventListener('click', e => {
+  if(suppressClick){ e.stopPropagation(); e.preventDefault(); }
+}, true);
+
+$('cfgOpen').onclick = () => { $('cfgMask').hidden = false; $('cfgP').hidden = false; };
+function closeCfg(){ $('cfgMask').hidden = true; $('cfgP').hidden = true; }
+$('cfgClose').onclick = closeCfg;
+$('cfgMask').onclick = closeCfg;
+$('cfgReset').onclick = () => {
+  layout.cells = JSON.parse(JSON.stringify(DEFAULT_CELLS));
+  layout.hidden = [];
+  saveGrid(); applyGrid();
+};
+
+loadGrid(); sanitize(); addHandles(); applyGrid();
+
+/* 深链接：#cfg 直接打开布局设置 */
+if(location.hash === '#cfg'){ $('cfgMask').hidden = false; $('cfgP').hidden = false; }
+
+/* ── 应用明细 ── */
+const ents = {data:[], kind:'all', q:'', onlyOn:false, loaded:false,
+              sort:'day', metric:'total', rankN:{}, rowH:0,
+              open:{more:false, zero:false}};
+/* 排行时间维度 -> 数据字段 */
+const SORTFLD = {day:'today', week:'cweek', month:'cmonth', total:'total'};
+const SORTNAME = {day:'今日', week:'本周', month:'本月', total:'总排行'};
+/* 排行口径（方向）：下载 / 上传 / 合计；网络维度由全局「网络」开关控制 */
+const METRIC = {
+  down:  {name:'下载', key:'rx'},
+  up:    {name:'上传', key:'tx'},
+  total: {name:'合计', key:'both'},
+};
+/* 前端轮询间隔（后端采样 INTERVAL=3s） */
+const ENT_MS = 3000;        // 应用明细列表
+const ENT_DRAWER_MS = 3000; // 详情抽屉
+const HIST_MS = 10000;      // 历史页当日数据
+
+async function loadEnts(){
+  try{
+    const r = await fetch('/api/entities?' + scopeQ());
+    const d = await r.json();
+    ents.data = d.items || [];
+    ents.rankN = d.rank_n || {};
+    ents.loaded = true;
+    $('cAll').textContent = ents.data.length;
+    $('cCtn').textContent = ents.data.filter(x=>x.kind==='container').length;
+    $('cSvc').textContent = ents.data.filter(x=>x.kind==='service').length;
+    $('cApp').textContent = ents.data.filter(x=>x.kind==='app').length;
+    renderEnts();
+  }catch(e){
+    $('entHint').innerHTML = '<span>加载失败，重试中…</span>';
+  }
+}
+
+document.querySelectorAll('.chip[data-kind]').forEach(c => c.onclick = () => {
+  document.querySelectorAll('.chip[data-kind]').forEach(x => x.classList.remove('on'));
+  c.classList.add('on');
+  ents.kind = c.dataset.kind;
+  renderEnts();
+});
+
+document.querySelectorAll('.chip[data-sort]').forEach(c => c.onclick = () => {
+  document.querySelectorAll('.chip[data-sort]').forEach(x => x.classList.remove('on'));
+  c.classList.add('on');
+  ents.sort = c.dataset.sort;
+  renderEnts();
+});
+
+document.querySelectorAll('.chip[data-metric]').forEach(c => c.onclick = () => {
+  document.querySelectorAll('.chip[data-metric]').forEach(x => x.classList.remove('on'));
+  c.classList.add('on');
+  ents.metric = c.dataset.metric;
+  renderEnts();
+});
+
+$('q').oninput = e => { ents.q = e.target.value.trim().toLowerCase(); renderEnts(); };
+
+/* 「仅看在线」勾选状态存本地，刷新/重开页面后保持 */
+const ONLYON_KEY = 'netflow.onlyOn.v1';
+function loadOnlyOn(){
+  try{
+    ents.onlyOn = localStorage.getItem(ONLYON_KEY) === '1';
+  }catch(e){ ents.onlyOn = false; }
+  $('onlyOn').checked = ents.onlyOn;
+}
+loadOnlyOn();
+$('onlyOn').onchange = e => {
+  ents.onlyOn = e.target.checked;
+  try{ localStorage.setItem(ONLYON_KEY, ents.onlyOn ? '1' : '0'); }catch(e){}
+  renderEnts();
+};
+
+/* 当前排行的取值口径：行渲染、折叠判断、提示文案共用一处，避免三套逻辑走偏 */
+function entVal(x){
+  const o = x[SORTFLD[ents.sort] || 'today'];
+  if(!o) return 0;
+  const v = scoped(o);
+  const k = METRIC[ents.metric].key;
+  if(k === 'rx') return v.rx;
+  if(k === 'tx') return v.tx;
+  return v.rx + v.tx;
+}
+
+/* 「最后活跃」几乎每行都是今天，写出来等于一行重复文字，只在不是今天时才显示 */
+function todayStr(){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/* 一行只讲一件事：名次 + 头像 + 名称，中间一条相对最高项的占比条，
+   右侧是当前口径的主数值，下面补另一个方向。周期 / 口径由顶部切换，
+   不再把「5 个周期 × 2 个方向」十个数字全塞进一行。 */
+function entCard(x, max, pos){
+  const st = x.online ? 'on' : 'off';
+  const o = x[SORTFLD[ents.sort]] || {rx: 0, tx: 0};
+  const v = scoped(o);
+  const val = entVal(x);
+  const key = METRIC[ents.metric].key;          // rx / tx / both
+  const mcls = key === 'both' ? '' : ' ' + key;
+  const w = max ? Math.max(0, Math.min(100, val / max * 100)) : 0;
+  const split = key === 'rx'
+    ? `<span class="u">↑ ${fmt(v.tx)}</span>`
+    : key === 'tx'
+      ? `<span class="d">↓ ${fmt(v.rx)}</span>`
+      : `<span class="d">↓ ${fmt(v.rx)}</span><span class="u">↑ ${fmt(v.tx)}</span>`;
+  const zero = val > 0 ? '' : ' zero';
+  const posCls = pos <= 3 ? ' top' + pos : '';
+  let tip = '';
+  if(NET.scope === 'all' && o.lan){
+    const ls = o.lan.rx + o.lan.tx;
+    const ws = (o.rx - o.lan.rx) + (o.tx - o.lan.tx);
+    tip = ` title="内网 ${fmt(ls)} · 外网 ${fmt(ws)}"`;
+  }
+  return `<div class="ecard ent click${zero}" data-key="${x.key}">
+    <span class="pos${posCls}">${String(pos).padStart(2, '0')}</span>
+    <i class="av ${x.kind}${val ? '' : ' zero'}">${String(x.name || '?').trim().charAt(0)}</i>
+    <div class="eh"><i class="st ${st}"></i><span class="en" title="${x.raw || x.name}">${x.name}</span><span class="tag ${x.kind}">${kindName[x.kind] || x.kind}</span></div>
+    <div class="vbar${mcls}"${tip}><i style="width:${w.toFixed(1)}%"></i></div>
+    <div class="ev2${mcls}"><b>${fmt(val)}</b><span class="split">${split}</span></div>
+  </div>`;
+}
+
+function renderEnts(){
+  const list = ents.data.filter(x =>
+    (ents.kind === 'all' || x.kind === ents.kind) &&
+    (!ents.onlyOn || x.online) &&
+    (!ents.q || (x.name||'').toLowerCase().includes(ents.q) ||
+                 (x.raw||'').toLowerCase().includes(ents.q))
+  ).sort((a, b) =>
+    entVal(b) - entVal(a) ||
+    (b.total.rx + b.total.tx) - (a.total.rx + a.total.tx)
+  );
+  const grid = $('entGrid');
+  if(!list.length){
+    $('entHint').innerHTML = '<span><b>0</b> 个实体</span><span class="lsr">没有匹配项</span>';
+    grid.innerHTML = '<div class="empty">换个筛选条件试试</div>';
+    return;
+  }
+
+  // 零流量行默认收起：一百多个实体里，本维度为 0 的往往占一半，纯噪声。
+  const foldable = !ents.q;
+  const hot = foldable ? list.filter(x => entVal(x) > 0) : list;
+  const cold = foldable ? list.filter(x => entVal(x) === 0) : [];
+  const max = Math.max(1, ...list.map(x => entVal(x)));
+  const sum = list.reduce((a, x) => a + entVal(x), 0);
+  const dim = SORTNAME[ents.sort] || '';
+  const met = METRIC[ents.metric].name;
+  $('entHint').innerHTML =
+    `<span><b>${list.length}</b> 个实体</span>` +
+    `<span class="lsr">${dim} · ${met} <b>${fmt(sum)}</b></span>`;
+
+  let html = hot.map((x, i) => entCard(x, max, i + 1)).join('');
+  if(cold.length){
+    const open = !!ents.open.zero;
+    html += `<div class="moreRow tier cold" id="tier-zero">
+      <span class="mr-ar">${open ? '收起' : '展开'}</span>
+      <span class="mr-t">本维度为 0</span>
+      <b>${cold.length}</b> 项</div>`;
+    if(open) html += cold.map((x, i) => entCard(x, max, hot.length + i + 1)).join('');
+  }
+
+  const entScroll = grid.scrollTop;
+  grid.innerHTML = html;
+  // 每 3 秒会重渲染一次：把滚动位置还回去，否则读到一半会被拽回顶部
+  grid.scrollTop = entScroll;
+  grid.querySelectorAll('.ecard[data-key]').forEach(el=>{
+    el.onclick = () => openEntity(el.dataset.key);
+  });
+  grid.querySelectorAll('.moreRow[id^="tier-"]').forEach(el=>{
+    el.onclick = () => {
+      const id = el.id.slice(5);
+      ents.open[id] = !ents.open[id];
+      renderEnts();
+    };
+  });
+}
+
+/* ── 实体详情抽屉 ── */
+let curKey = null, entTimer = null;
+
+async function openEntity(key){
+  curKey = key;
+  $('mask').hidden = false;
+  $('drawer').hidden = false;
+  $('dName').textContent = '加载中…';
+  $('dMeta').textContent = '';
+  await loadEntity(key);
+  clearInterval(entTimer);
+  entTimer = setInterval(() => {
+    if(!$('drawer').hidden && curKey) loadEntity(curKey);
+  }, ENT_DRAWER_MS);
+}
+
+function closeEntity(){
+  $('mask').hidden = true;
+  $('drawer').hidden = true;
+  clearInterval(entTimer);
+  entTimer = null;
+  curKey = null;
+}
+
+$('dClose').onclick = closeEntity;
+$('mask').onclick = closeEntity;
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape'){ closeEntity(); if(!$('cfgP').hidden) closeCfg(); }
+});
+
+async function loadEntity(key){
+  try{
+    const r = await fetch('/api/entity?key=' + encodeURIComponent(key) + '&' + scopeQ());
+    const d = await r.json();
+    if(d.error) return;
+    if(curKey !== d.key) return;
+    renderEntity(d);
+  }catch(e){}
+}
+
+function renderEntity(d){
+  $('dName').textContent = d.name || d.key;
+  const on = d.online
+    ? '<span style="color:var(--dn)">● 在线</span>'
+    : '<span style="color:var(--ink-3)">○ 离线</span>';
+  $('dMeta').innerHTML =
+    `<span class="tag ${d.kind}" style="margin-right:2px">${kindName[d.kind]||d.kind}</span>${on}` +
+    `<span style="opacity:.45">·</span><span>${d.first_day || '—'} 起 · 最后 ${d.last_day || '—'}</span>` +
+    (d.raw && d.raw !== d.name
+      ? `<span style="opacity:.45">·</span><span style="opacity:.55" title="内部标识">${d.raw}</span>`
+      : '');
+
+  const m = d.sum;
+  // 局域网/外网合计（未知实体 lan 为 null，显示 —）
+  const lanSum = b => {
+    const lan = (b && b.lan) || null;
+    return lan ? (lan.rx + lan.tx) : null;
+  };
+  const wanSum = b => {
+    const lan = (b && b.lan) || null;
+    const full = (b && b.full) || b || {rx:0, tx:0};
+    return lan ? ((full.rx - lan.rx) + (full.tx - lan.tx)) : null;
+  };
+  const cells = [
+    ['实时 ↓', fmtSpeed(d.live.rx), 'b'],
+    ['实时 ↑', fmtSpeed(d.live.tx), 'g'],
+    ['今日 ↓', fmt(m.today.rx), 'b'],
+    ['今日 ↑', fmt(m.today.tx), 'g'],
+    ['昨日合计', fmt(m.yesterday.rx + m.yesterday.tx), ''],
+    ['本周合计', fmt((m.cweek||{rx:0,tx:0}).rx + (m.cweek||{rx:0,tx:0}).tx), ''],
+    ['本月合计', fmt((m.cmonth||{rx:0,tx:0}).rx + (m.cmonth||{rx:0,tx:0}).tx), ''],
+    ['近 7 天', fmt(m.week.rx + m.week.tx), ''],
+    ['近 30 天', fmt(m.month.rx + m.month.tx), ''],
+    ['近 30 天日均', fmt((m.month.rx + m.month.tx) / 30), ''],
+    ['累计合计', fmt(m.total.rx + m.total.tx), ''],
+    ['今日局域网', lanSum(m.today) == null ? '—' : fmt(lanSum(m.today)), 'lan'],
+    ['今日外网', wanSum(m.today) == null ? '—' : fmt(wanSum(m.today)), 'wan'],
+    ['累计局域网', lanSum(m.total) == null ? '—' : fmt(lanSum(m.total)), 'lan'],
+    ['累计外网', wanSum(m.total) == null ? '—' : fmt(wanSum(m.total)), 'wan'],
+  ];
+  $('mGrid').innerHTML = cells.map(([k,v,c]) =>
+    `<div class="mbox ${c}"><span>${k}</span><b>${v}</b></div>`).join('');
+
+  // 排行：日/周/月/总 × 下载/上传/总/局域网/外网（名次 + 参与总数）
+  const rk = d.rank || {};
+  const rkColor = n => n === 1 ? 'var(--ink)' : n === 2 ? 'var(--ink-2)' : n === 3 ? 'var(--up)' : 'var(--ink-3)';
+  $('rankRow').innerHTML = [
+    ['day','今日'], ['week','本周'], ['month','本月'], ['total','总排行'],
+  ].map(([k, label]) => {
+    const dim = rk[k] || {};
+    const rr = (mkey, mlabel, dot) => {
+      const r = dim[mkey] || {n:0, total:0};
+      return `<span class="rr"><i style="background:${dot}"></i>${mlabel}
+        <b style="color:${r.n ? rkColor(r.n) : 'var(--ink-3)'}">${r.n ? ('第 ' + r.n) : '—'}</b>
+        <em>/ ${r.total || 0}</em></span>`;
+    };
+    return `<div class="rbox"><span class="t">${label}</span>
+      ${rr('down','下载','var(--dn)')}
+      ${rr('up','上传','var(--up)')}
+      ${rr('total','合计','var(--ink)')}
+      ${rr('lan','局域网','var(--ink-2)')}
+      ${rr('wan','外网','var(--ink-3)')}
+    </div>`;
+  }).join('');
+
+  $('peakLine').innerHTML = d.peak
+    ? `单日峰值：${d.peak.day} · ↓${fmt(d.peak.rx)} / ↑${fmt(d.peak.tx)}`
+    : '暂无历史数据';
+
+  drawBars($('cHour'), d.hours,
+    d.hours.map((_,i) => i % 3 === 0 ? String(i).padStart(2,'0') : ''),
+    {tip: d.hours.map((_,i) => String(i).padStart(2,'0') + ':00 – ' + String(i).padStart(2,'0') + ':59')});
+  drawBars($('cDay'), d.days, d.days.map((x,i) =>
+    i % 5 === 0 ? x.day.slice(5) : ''),
+    {tip: d.days.map(x => x.day)});
+  const mins = d.recent;
+  const minHead = x => {
+    const t = new Date(x.ts * 1000);
+    return String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0');
+  };
+  drawBars($('cMin'), mins, mins.map((x,i) => {
+    if(i % 10 !== 0 && i !== mins.length-1) return '';
+    return minHead(x);
+  }), {tip: mins.map(minHead)});
+}
+
+/* 通用柱状图：青=下载 赭=上传 */
+/* 颜色亮度，用来判断当前主题是深色还是浅色：深色压暗做聚焦，浅色泛白做聚焦 */
+function hexLum(h){
+  let s = String(h || '').trim().replace('#', '');
+  if(s.length === 3) s = s.split('').map(c => c + c).join('');
+  const n = parseInt(s, 16);
+  if(!Number.isFinite(n)) return 0;
+  const r = ((n >> 16) & 255) / 255, gg = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  return .2126 * r + .7152 * gg + .0722 * b;
+}
+function drawBars(cv, data, labels, opt){
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth || 480;
+  const H = parseInt(cv.dataset.h || '150', 10);
+  // 悬停会反复重绘：尺寸没变就别重置 canvas（重置会重新分配位图，拖着鼠标容易抖）
+  if(cv.width !== W * dpr || cv.height !== H * dpr){ cv.width = W * dpr; cv.height = H * dpr; }
+  cv.style.height = H + 'px';
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+
+  const C = themeColors();
+  const padB = 20, padT = 11;
+  const n = data.length || 1;
+  const bw = W / n;
+  const max = Math.max(...data.map(x => Math.max(x.rx, x.tx)), 1);
+  const area = H - padT - padB;
+  // 记下这一帧的布局：pointermove 只按槽位算下标，重绘时再用同一份数据，
+  // 避免鼠标悬停和重绘之间数据被换掉（比如切换日期）后对不上
+  const hi = Number.isInteger(cv.__hi) ? cv.__hi : -1;
+  cv.__b = {data, labels: labels || [], opt: opt || {}, n, bw, W, H, padB, padT, area};
+  if(!cv.__bound){ cv.__bound = true; bindBarHover(cv); }
+
+  g.strokeStyle = C.grid; g.lineWidth = 1;
+  for(let i = 0; i <= 3; i++){
+    const y = padT + area * i / 3;
+    g.beginPath(); g.moveTo(0, Math.round(y) + .5); g.lineTo(W, Math.round(y) + .5); g.stroke();
+  }
+  g.strokeStyle = C.line;
+  g.beginPath(); g.moveTo(0, H - padB + .5); g.lineTo(W, H - padB + .5); g.stroke();
+
+  // 7 天图一天一根槽、槽特别宽，柱子会跟着撑成大方块；给个宽度上限，让它保持细长
+  const cap = (opt && opt.maxW) || 1e4;
+  // 整段没有数据时画一句说明，而不是留一张空网格配「峰 1 B」
+  const sum = data.reduce((a, x) => a + (x.rx || 0) + (x.tx || 0), 0);
+  if(sum <= 0 && opt && opt.emptyText){
+    g.fillStyle = C.ink3; g.textAlign = 'center'; g.font = '11px ' + C.ui;
+    g.fillText(opt.emptyText, W / 2, padT + area / 2);
+    cv.__b = null; cv.__hi = -1;   // 空图不给悬停，免得弹出「0 B」
+    return;
+  }
+  const w = Math.max(1, Math.min(bw * 0.32, cap));
+  // 悬停高亮：画完所有柱后，把「选中槽位以外」整片压暗（浅色主题改成泛白），
+  // 再把选中那两根叠一层亮色 —— 一暗一亮，是哪一根一眼就能看出来
+  const light = hexLum(C.bg) > 0.55;
+  const lit = [];
+  const bar = (x, y, ww, hh, color) => {
+    if(hh <= 0.5) return;
+    const r = Math.min(3, ww / 2);
+    g.fillStyle = color;
+    g.beginPath();
+    if(g.roundRect) g.roundRect(x, y, ww, hh, r); else g.rect(x, y, ww, hh);
+    g.fill();
+  };
+  data.forEach((x, i) => {
+    const cx = i * bw + bw / 2;
+    const rh = (x.rx / max) * area;
+    const th = (x.tx / max) * area;
+    const rx1 = cx - w - 0.5, ry1 = H - padB - rh;
+    const tx1 = cx + 0.5, ty1 = H - padB - th;
+    bar(rx1, ry1, w, rh, C.dn);
+    bar(tx1, ty1, w, th, C.up);
+    if(i === hi){
+      if(rh > 0.5) lit.push([rx1, ry1, w, rh]);
+      if(th > 0.5) lit.push([tx1, ty1, w, th]);
+    }
+  });
+  if(hi >= 0 && hi < n){
+    // 亮窗只开在柱子附近：7 天图一槽宽 190px，整槽点亮会变成一条大亮带，柱子反而没存在感
+    const cxm = hi * bw + bw / 2;
+    const winW = Math.min(bw, Math.max(w * 3.2, 34));
+    const x0 = cxm - winW / 2, x1 = cxm + winW / 2;
+    g.fillStyle = light ? 'rgba(252,253,255,.62)' : 'rgba(3,6,12,.34)';
+    if(x0 > 0) g.fillRect(0, padT, x0, area);
+    if(x1 < W) g.fillRect(x1, padT, W - x1, area);
+    // 选中的柱在最上层补亮，保证不被遮罩压住
+    g.fillStyle = light ? 'rgba(0,0,0,.15)' : 'rgba(255,255,255,.34)';
+    lit.forEach(([x, y, ww, hh]) => {
+      const r = Math.min(3, ww / 2);
+      g.beginPath();
+      if(g.roundRect) g.roundRect(x, y, ww, hh, r); else g.rect(x, y, ww, hh);
+      g.fill();
+    });
+  }
+
+  g.fillStyle = C.ink3; g.font = '10px ' + C.ui;
+  const lastI = (labels || []).length - 1;
+  (labels || []).forEach((txt, i) => {
+    if(!txt) return;
+    g.textAlign = i === lastI ? 'right' : 'left';
+    g.fillText(txt, i === lastI ? W - 1 : i * bw + 2, H - 5);
+  });
+
+  // 峰值刻度放右上角，避免贴左边缘与柱体打架
+  g.fillStyle = C.ink3; g.textAlign = 'right';
+  g.fillText('峰 ' + fmt(max), W - 1, padT - 1);
+}
+
+/* ── 柱状图悬停读数 ──
+   所有柱状图都走 drawBars，绑定也在这里做一次。提示框挂 body + fixed，
+   不依赖各图所在容器有没有 position:relative（卡片、抽屉、历史页三处都不一样）。 */
+function barTipEl(){
+  let t = $('barTip');
+  if(!t){
+    t = document.createElement('div');
+    t.id = 'barTip'; t.className = 'tip bartip'; t.hidden = true;
+    document.body.appendChild(t);
+  }
+  return t;
+}
+
+function hideBarTip(cv){
+  const t = $('barTip');
+  if(t) t.hidden = true;
+  if(cv && cv.__hi !== -1){
+    cv.__hi = -1;
+    const s = cv.__b;
+    if(s){ cv.__b = null; drawBars(cv, s.data, s.labels, s.opt); }   // 重绘去掉高亮底
+  }
+}
+
+function bindBarHover(cv){
+  const read = e => {
+    const s = cv.__b;
+    if(!s || !s.n) return;
+    const rect = cv.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    if(x < 0 || x > rect.width || y < 0 || y > rect.height){ hideBarTip(cv); return; }
+    const i = Math.max(0, Math.min(s.n - 1, Math.floor(x / s.bw)));
+    if(i !== cv.__hi){ cv.__hi = i; drawBars(cv, s.data, s.labels, s.opt); }
+
+    const row = s.data[i] || {};
+    const rx = row.rx || 0, tx = row.tx || 0;
+    let head = (s.opt.tip && s.opt.tip[i]) || s.labels[i] || '';
+    if(!head) head = '第 ' + (i + 1) + ' 项';
+    const tip = barTipEl();
+    tip.innerHTML = `<div class="tt">${head}</div>`
+      + `<div class="tr"><i>下载</i><b>${fmt(rx)}</b></div>`
+      + `<div class="tr"><i>上传</i><b>${fmt(tx)}</b></div>`
+      + `<div class="tr"><i>合计</i><b>${fmt(rx + tx)}</b></div>`;
+    tip.hidden = false;
+    const tw = tip.offsetWidth || 104;
+    const th = tip.offsetHeight || 82;
+    if(window.innerWidth <= 560){
+      // 手机屏窄，怎么摆都会压住一点图形：居中对齐手指、放在手指上方，
+      // 比跑到面板标题上去盖住标题更清楚；靠顶时翻到手指下方
+      tip.style.left = Math.min(Math.max(e.clientX, tw / 2 + 6), window.innerWidth - tw / 2 - 6) + 'px';
+      if(e.clientY > th + 14){
+        tip.style.top = e.clientY + 'px';
+        tip.style.transform = 'translate(-50%,-118%)';
+      }else{
+        tip.style.top = (e.clientY + 20) + 'px';
+        tip.style.transform = 'translate(-50%,0)';
+      }
+    }else{
+      // 桌面端放指针右侧（右边界不够就翻到左侧），不压在被看的那根柱子上；
+      // 靠近窗口顶边时翻到指针下方，免得被裁掉
+      let left = e.clientX + 14;
+      if(left + tw > window.innerWidth - 8) left = Math.max(8, e.clientX - 14 - tw);
+      tip.style.left = left + 'px';
+      tip.style.top = e.clientY + 'px';
+      tip.style.transform = e.clientY < 84 ? 'translate(0,12%)' : 'translate(0,-118%)';
+    }
+  };
+  cv.addEventListener('pointermove', read);
+  cv.addEventListener('pointerdown', read);
+  cv.addEventListener('pointerleave', () => hideBarTip(cv));
+  cv.addEventListener('pointercancel', () => hideBarTip(cv));
+}
+
+/* ── 历史 ── */
+const history = {loaded:false, days:[], cur:null};
+/* ── 历史：日期条 + 当日概览 + 分布大图 + 7 天趋势 + Top 10 ── */
+const dayView = {mode: 'day', data: null};
+
+async function loadDays(){
+  const r = await fetch('/api/days?n=90&' + scopeQ());
+  history.days = await r.json();
+  if(!history.days.length){
+    $('dayList').innerHTML = '<div class="empty">还没有数据，跑一会儿再来</div>';
+    return;
+  }
+  /* 日期条按时间从左到右排（旧 → 新）。原来是最新在左的降序，按左箭头「更早一天」时
+     选中块反而往右跳一格，看着就是「左右反着走」。排序换成升序后，箭头方向、
+     高亮移动方向、日期先后三者才对得上。history.days 本身仍是 API 的降序，
+     预取、近 7 天趋势都依赖它，只在渲染这一层反转。 */
+  const order = history.days.slice().reverse();
+  $('dayList').innerHTML = order.map((d,i)=>`
+    <div class="daychip ${i===order.length-1?'on':''}" data-day="${d.day}">
+      <b>${d.day.slice(5)}</b><span>${fmt((d.rx||0)+(d.tx||0))}</span>
+    </div>`).join('');
+  $('dayList').querySelectorAll('.daychip').forEach(el=>{
+    el.onclick = () => selectDay(el.dataset.day);
+  });
+  await loadDay(history.days[0].day);
+  history.loaded = true;
+  drawWeekTrend();
+  // 升序排列后最新一天在最右端，不滚动的话首屏看不到选中项
+  markDay(history.cur || history.days[0].day);
+  prefetchDays(history.days, 14);   // 最近两周先在后台备好
+}
+
+function markDay(day){
+  $('dayList').querySelectorAll('.daychip').forEach(x => x.classList.toggle('on', x.dataset.day === day));
+  const on = $('dayList').querySelector('.daychip.on');
+  if(on && on.scrollIntoView){
+    try{ on.scrollIntoView({block:'nearest', inline:'center'}); }catch(e){}
+  }
+  updateDayBtns();
+}
+
+function updateDayBtns(){
+  // 日期条是升序显示，可用状态也按升序下标算：最左是最后一天不可再左，最右是最新一天不可再右
+  const found = history.days.findIndex(x => x.day === history.cur);
+  const i = found < 0 ? -1 : history.days.length - 1 - found;
+  const prev = $('dayPrev'), next = $('dayNext');
+  if(prev) prev.disabled = i <= 0;
+  if(next) next.disabled = i < 0 || i >= history.days.length - 1;
+}
+
+function selectDay(day){
+  if(!day) return;
+  history.cur = day;
+  markDay(day);
+  paintDayHead(day);          // 日期标题立刻变，不等网络
+  loadDay(day);
+}
+
+function stepDay(delta){
+  const i = history.days.findIndex(x => x.day === history.cur);
+  if(i < 0) return;
+  const j = i + delta;
+  if(j < 0 || j >= history.days.length) return;
+  selectDay(history.days[j].day);
+}
+
+$('dayPrev').onclick = () => stepDay(1);    // 左箭头 → 更早一天
+$('dayNext').onclick = () => stepDay(-1);   // 右箭头 → 更新一天
+
+/* 每日详情的内存缓存：看过的日期切回去是 0 延迟。
+   历史日期的数据不会再变，缓存到换口径（scope）为止都有效。 */
+const DAYCACHE = new Map();
+const DAYCACHE_MAX = 60;
+let daySeq = 0;                    // 竞态保护：只让最新一次选择落地
+
+function dayKey(day){ return scopeQ() + '|' + day; }
+
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/* 历史日期永久有效；今天的数据还在长，30 秒后重取，免得看到过期数字 */
+function peekDay(day){
+  const hit = DAYCACHE.get(dayKey(day));
+  if(!hit) return null;
+  return (hit.frozen || Date.now() - hit.at < 30000) ? hit.data : null;
+}
+
+const DAYINFLIGHT = new Map();     // 同一日期只发一次：预取和点击共用一个请求
+
+async function fetchDay(day){
+  const hit = peekDay(day);
+  if(hit) return hit;
+  const k = dayKey(day);
+  const running = DAYINFLIGHT.get(k);
+  if(running) return running;      // 正在预取的那一天，点下去直接等同一个响应
+  const task = (async () => {
+    try{
+      const r = await fetch('/api/day/' + day + '?' + scopeQ());
+      const data = await r.json();
+      if(DAYCACHE.size >= DAYCACHE_MAX) DAYCACHE.delete(DAYCACHE.keys().next().value);
+      DAYCACHE.set(k, {data: data, at: Date.now(), frozen: day < todayStr()});
+      return data;
+    } finally {
+      DAYINFLIGHT.delete(k);
+    }
+  })();
+  DAYINFLIGHT.set(k, task);
+  return task;
+}
+
+/* 空闲时把最近两周的详情逐天拉进缓存：日期条上最常点的就是最近几天，
+   备好之后点击是 0 延迟。串行 + 间隔，不和首屏请求抢带宽。 */
+let prefetchTimer = 0;
+function prefetchDays(list, limit){
+  clearTimeout(prefetchTimer);
+  // list 可能是 [{day,...}] 也可能是 ['YYYY-MM-DD']，统一成日期字符串
+  const days = (list || []).slice(0, limit || 14).map(x => typeof x === 'string' ? x : x.day);
+  let i = 0;
+  const step = () => {
+    if(i >= days.length) return;
+    const day = days[i++];
+    if(!peekDay(day)) fetchDay(day).catch(() => {});
+    prefetchTimer = setTimeout(step, 130);  // 串一点：并发抢 SQLite 反而每个都变慢
+  };
+  prefetchTimer = setTimeout(step, 300);
+}
+
+function paintDayHead(day){
+  $('dayTitle').textContent = day;
+  const dt = new Date(day + 'T00:00:00');
+  $('dayWeek').textContent = isNaN(dt.getTime()) ? '' : '周' + '日一二三四五六'.charAt(dt.getDay());
+}
+
+function setDayLoading(on){
+  const el = document.querySelector('.daycard');
+  if(el) el.classList.toggle('is-loading', !!on);
+}
+
+async function loadDay(day){
+  const seq = ++daySeq;
+  history.cur = day;
+  const cached = peekDay(day);
+  if(cached){ setDayLoading(false); applyDay(day, cached); return; }
+  setDayLoading(true);               // 数字淡下去，告诉用户「正在换」
+  let d = null;
+  try{ d = await fetchDay(day); }
+  catch(e){ if(seq === daySeq) setDayLoading(false); return; }
+  if(seq !== daySeq) return;         // 期间又点了别的日期，这次结果作废
+  setDayLoading(false);
+  applyDay(day, d);
+}
+
+function applyDay(day, d){
+  dayView.data = d;
+  paintDayHead(day);
+  const total = (d.rx || 0) + (d.tx || 0);
+  $('dTotal').textContent = fmt(total);
+  $('dRx').textContent = fmt(d.rx);
+  $('dTx').textContent = fmt(d.tx);
+  // 和前一日比：日期条是从新到旧排的，下一条就是前一天
+  const idx = history.days.findIndex(x => x.day === day);
+  const prev = idx >= 0 ? history.days[idx + 1] : null;
+  const el = $('dayDelta');
+  const pt = prev ? (prev.rx || 0) + (prev.tx || 0) : 0;
+  if(pt > 0){
+    const pct = (total - pt) / pt * 100;
+    el.style.display = '';
+    el.className = 'dc-delta ' + (pct >= 0 ? 'up' : 'down');
+    el.innerHTML = (pct >= 0 ? '▲ ' : '▼ ') + Math.abs(pct).toFixed(1) + '% <em>较前一日</em>';
+  }else{
+    el.style.display = 'none';
+  }
+  renderItems(d.items);
+  drawHistChart();
+}
+
+function drawHistChart(){
+  if(dayView.mode === 'week'){ drawWeek(); return; }
+  if(!dayView.data) return;
+  const c0 = $('chart');
+  if(!c0 || !c0.clientWidth) return;   // 同上
+  $('histTitle').textContent = '每小时分布';
+  drawBars($('chart'), dayView.data.hours,
+    dayView.data.hours.map((_, i) => i % 3 === 0 ? String(i).padStart(2, '0') : ''),
+    {emptyText: '该日没有逐时明细（明细只保留最近 30 天）',
+     tip: dayView.data.hours.map((_, i) => (history.cur || '') + ' ' + String(i).padStart(2, '0') + ':00 – ' + String(i).padStart(2, '0') + ':59')});
+}
+
+/* ── 近 7 天日均分时：最近 7 天的逐小时数据按小时聚合成日均 ──
+   缓存 5 分钟：历史数据不会秒级变化，没必要每 10 秒去拉 7 个接口。 */
+const WEEK = {hours:null, at:0, busy:false};
+async function loadWeek(force){
+  if(WEEK.busy) return;
+  if(!force && WEEK.hours && Date.now() - WEEK.at < 300000){ drawWeek(); return; }
+  WEEK.busy = true;
+  try{
+    // 日期条已经拉过 90 天了，够用就不再多请求一次
+    let days = (history.days || []).slice(0, 7).map(x => x.day);
+    if(days.length < 7){
+      const ds = await (await fetch('/api/days?n=7&' + scopeQ())).json();
+      days = (ds || []).map(x => x.day);
+    }
+    if(!days.length) return;
+    // 走 fetchDay：预取过的日期直接命中内存，没命中就并发拉并顺便写进缓存
+    const hoursList = await Promise.all(days.map(async day => {
+      const d = await fetchDay(day);
+      return (d && d.hours) || [];
+    }));
+    const agg = Array.from({length: 24}, () => ({rx: 0, tx: 0}));
+    hoursList.forEach(hs => hs.forEach(h => {
+      const i = h.h | 0;
+      if(i >= 0 && i < 24){ agg[i].rx += h.rx || 0; agg[i].tx += h.tx || 0; }
+    }));
+    const n = hoursList.length || 1;
+    WEEK.hours = agg.map(x => ({rx: x.rx / n, tx: x.tx / n}));
+    WEEK.at = Date.now();
+    drawWeek();
+  }catch(e){}
+  finally{ WEEK.busy = false; }
+}
+function drawWeek(){
+  if(dayView.mode !== 'week' || !WEEK.hours) return;
+  const c = $('chart');
+  if(!c || !c.clientWidth) return;
+  $('histTitle').textContent = '近 7 天日均分时';
+  drawBars($('chart'), WEEK.hours, WEEK.hours.map((_, i) => i % 3 === 0 ? String(i).padStart(2, '0') : ''),
+    {tip: WEEK.hours.map((_, i) => String(i).padStart(2, '0') + ' 时 · 近 7 天日均')});
+}
+
+document.querySelectorAll('#histMode .chip').forEach(c => {
+  c.onclick = () => {
+    dayView.mode = c.dataset.mode === 'week' ? 'week' : 'day';
+    document.querySelectorAll('#histMode .chip').forEach(x => x.classList.toggle('on', x === c));
+    if(dayView.mode === 'week'){
+      if(WEEK.hours) drawWeek(); else loadWeek();
+    }else{
+      drawHistChart();
+    }
+  };
+});
+
+/* 近 14 天每日总流量：直接用 /api/days 的日期列表，比再拉 14 个日接口省事 */
+function drawWeekTrend(){
+  const cv = $('wchart');
+  if(!cv || !cv.clientWidth) return;   // 面板还没布局，交给 ResizeObserver 补画
+  const days = (history.days || []).slice(0, 14).reverse();
+  if(!days.length) return;
+  // 14 根柱在窄屏上槽宽只有 ~23px：标签隔一天放一个。
+  // 末尾这天要单独标出来，但它前一个如果刚好也是隔天标签，两个会挤在一起（「12-112-12」），
+  // 所以紧挨末位的那个标签让位给末位（末位是右对齐贴边的）。
+  const last = days.length - 1;
+  const labels = days.map((d, i) =>
+    (i === last || (i % 2 === 0 && last - i > 1)) ? d.day.slice(5) : '');
+  drawBars(cv, days.map(d => ({rx: d.rx || 0, tx: d.tx || 0})), labels, {maxW:16, tip: days.map(d => d.day)});
+}
+
+/* 历史页两张图的宽度依赖容器：从 hidden 变可见、窗口缩放、手机横竖屏都会变。
+   光靠「切换时补一帧」不够稳（偶尔会在布局前跑，画到默认 300px 上），
+   用 ResizeObserver 兜住，尺寸真正就绪时再补一次。 */
+if(window.ResizeObserver){
+  const ro = new ResizeObserver(list => {
+    for(const e of list){
+      const cv = e.target, w = cv.clientWidth;
+      if(!w || cv.__lastW === w) continue;
+      cv.__lastW = w;
+      if(cv.id === 'wchart') drawWeekTrend();
+      else if(cv.id === 'chart') drawHistChart();
+    }
+  });
+  ['chart', 'wchart'].forEach(id => { const el = $(id); if(el) ro.observe(el); });
+}
+
+/* ── 当日 Top 10：可按总量/下载/上传分别排序，选择存本机 ── */
+const TOPSORT_KEY = 'netflow.topSort.v1';
+const topSort = { by: 'total' };
+let TOP_ITEMS = null;
+
+function loadTopSort(){
+  try{
+    const v = localStorage.getItem(TOPSORT_KEY);
+    if(v === 'total' || v === 'rx' || v === 'tx') topSort.by = v;
+  }catch(e){}
+  syncTopChips();
+}
+function syncTopChips(){
+  document.querySelectorAll('.chip[data-tsort]').forEach(c =>
+    c.classList.toggle('on', c.dataset.tsort === topSort.by));
+}
+loadTopSort();
+document.querySelectorAll('.chip[data-tsort]').forEach(c => c.onclick = () => {
+  if(topSort.by === c.dataset.tsort) return;
+  topSort.by = c.dataset.tsort;
+  syncTopChips();
+  try{ localStorage.setItem(TOPSORT_KEY, topSort.by); }catch(e){}
+  if(TOP_ITEMS) renderItems(TOP_ITEMS);   // 用缓存重排，不重新请求
+});
+
+function renderItems(items){
+  TOP_ITEMS = items || [];
+  const box = $('dayItems');
+  if(!TOP_ITEMS.length){
+    box.classList.remove('bycol');
+    box.innerHTML = '<div class="empty">当日无记录</div>';
+    return;
+  }
+  // 后端只按总量排过序，换排序口径要在这里重排，避免「Top 10」名不副实
+  const by = topSort.by;
+  const val = x => by === 'rx' ? (x.rx || 0) : (by === 'tx' ? (x.tx || 0) : (x.rx || 0) + (x.tx || 0));
+  const top = [...TOP_ITEMS].sort((a, b) => val(b) - val(a)).slice(0, 10);
+  const max = Math.max(...top.map(val), 1);
+  // 名次竖着读：左列 1–5、右列 6–10；不足 6 条就没必要分两列了
+  box.classList.toggle('bycol', top.length > 5);
+  box.innerHTML = top.map(x=>{
+    const kind = ['container','service','app'].includes(x.kind) ? x.kind
+                 : (x.kind.startsWith('docker') ? 'container' : (x.kind.startsWith('svc') ? 'service' : 'app'));
+    return cardHTML(x, kind, fmt(x.tx), fmt(x.rx), (x.rx || 0) + (x.tx || 0), max, by);
+  }).join('');
+  box.querySelectorAll('.ecard[data-key]').forEach(el=>{
+    el.onclick = () => openEntity(el.dataset.key);
+  });
+}
+
+/* ══════════ 图表取色：跟随 CSS 变量，换主题时整体重绘 ══════════ */
+let COL = null;
+function themeColors(){
+  if(COL) return COL;
+  const cs = getComputedStyle(document.documentElement);
+  const v = n => cs.getPropertyValue(n).trim();
+  COL = {
+    ink: v('--ink'), ink2: v('--ink-2'), ink3: v('--ink-3'),
+    grid: v('--grid'), line: v('--line'), dn: v('--dn'), up: v('--up'),
+    surface: v('--surface'), bg: v('--bg1'),
+    ui: v('--sans') || 'system-ui,sans-serif',
+  };
+  return COL;
+}
+/* hex → rgba，用于面积填充的低透明度端 */
+function hexA(hex, a){
+  hex = String(hex || '').trim();
+  if(hex.charAt(0) !== '#') return hex;
+  let s = hex.slice(1);
+  if(s.length === 3) s = s.split('').map(c => c + c).join('');
+  const n = parseInt(s, 16);
+  if(!Number.isFinite(n)) return hex;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function redrawCharts(){
+  COL = null;
+  try{ drawFlow(); drawBrush(); }catch(e){}
+  if(!$('hist').hidden){
+    if(history.cur) loadDay(history.cur);
+    loadWeek(true);
+    drawWeekTrend();
+  }
+  if(!$('drawer').hidden && curKey) loadEntity(curKey);
+}
+
+/* ══════════ 实时曲线（滚轮缩放 1 秒 ~ 24 小时） ══════════ */
+const FLOW = {
+  iface: null, span: 300, end: null,        // end=null → 跟随实时
+  points: [], bucket: 1, hover: null, loaded: false,
+  day: [], dayTs: 0,
+  dragging: false, dragX: 0, dragEnd: 0,
+};
+const SPAN_MIN = 1, SPAN_MAX = 86400;
+const PAD = {l: 62, r: 12, t: 14, b: 22};
+
+/* 紧凑坐标轴标签：4.8M/s、850K/s，避免长文本被左侧裁掉 */
+function fmtAxis(v){
+  v = Number(v) || 0;
+  if(v >= 1073741824) return (v / 1073741824).toFixed(v >= 10737418240 ? 0 : 1) + 'G/s';
+  if(v >= 1048576) return (v / 1048576).toFixed(v >= 10485760 ? 0 : 1) + 'M/s';
+  if(v >= 1024) return Math.round(v / 1024) + 'K/s';
+  return Math.round(v) + 'B/s';
+}
+
+const nowSec = () => Math.floor(Date.now() / 1000);
+const flowEnd = () => (FLOW.end == null ? nowSec() : FLOW.end);
+
+function spanText(s){
+  s = Math.max(1, Math.round(s));
+  if(s < 60) return `近 ${s} 秒`;
+  if(s < 3600) return `近 ${Math.round(s/60)} 分`;
+  if(s < 86400){
+    const h = s / 3600;
+    return '近 ' + (h >= 10 ? Math.round(h) : h.toFixed(1).replace(/\.0$/, '')) + ' 小时';
+  }
+  return '近 24 小时';
+}
+function niceCeil(v){
+  if(!(v > 0)) return 1024;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / p;
+  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+  return step * p;
+}
+function timeLabel(t, span){
+  const d = new Date(t * 1000);
+  const p = n => String(n).padStart(2, '0');
+  if(span <= 600) return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  // 跨天窗口必须带日期，否则昨天的 18:05 看起来像“未来时间”
+  if(span > 21600) return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+async function loadIfaces(){
+  try{
+    const r = await fetch('/api/interfaces');
+    const d = await r.json();
+    const items = d.items || [];
+    if(!items.length) return;
+    const cur = FLOW.iface || d.default;
+    ifaceDD.setItems(items.map(i => {
+      const parts = [];
+      if(!i.up) parts.push('未连接');
+      if(i.speed) parts.push(i.speed + 'M');
+      return { value:i.name, label:i.name, sub:parts.join(' · '), dot:i.up ? 'var(--dn)' : 'var(--ink-3)' };
+    }));
+    FLOW.iface = items.some(i => i.name === cur) ? cur : (d.default || items[0].name);
+    ifaceDD.value = FLOW.iface;
+    $('cIface').textContent = FLOW.iface;
+  }catch(e){}
+}
+
+let flowBusy = false, flowPending = false;
+async function loadFlow(){
+  if(!FLOW.iface) return;
+  // 上一次请求还没回来就先记一笔，回来后补发；避免拖动/缩放时请求堆积
+  if(flowBusy){ flowPending = true; return; }
+  flowBusy = true;
+  const span = Math.max(1, Math.round(FLOW.span));
+  const end = flowEnd();
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), 8000);   // 卡死的请求 8 秒放弃，防止曲线永久停住
+  try{
+    const r = await fetch(`/api/series?iface=${encodeURIComponent(FLOW.iface)}&span=${span}&end=${end}&${scopeQ()}`, {signal: ctrl.signal});
+    if(!r.ok) return;
+    const d = await r.json();
+    FLOW.points = d.points || [];
+    FLOW.bucket = d.bucket || 1;
+    FLOW.loaded = true;
+    $('cWin').textContent = spanText(span) + (FLOW.end == null ? ' · 实时' : '');
+    drawFlow();
+    renderFlowStats();
+  }catch(e){
+  }finally{
+    clearTimeout(to);
+    flowBusy = false;
+    if(flowPending){ flowPending = false; scheduleFlowLoad(30); }
+  }
+}
+
+function drawFlow(){
+  const cv = $('flow');
+  if(!cv) return;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if(!W || !H) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if(cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+  }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+
+  const C = themeColors();
+  const padL = PAD.l, padR = PAD.r, padT = PAD.t, padB = PAD.b;
+  const iw = Math.max(10, W - padL - padR);
+  const ih = Math.max(10, H - padT - padB);
+  const span = Math.max(1, FLOW.span);
+  const end = flowEnd(), start = end - span;
+  const pts = FLOW.points || [];
+  const maxV = Math.max(1, ...pts.map(p => Math.max(p[1], p[2])));
+  /* 刻度取整要在「显示单位」上做：niceCeil 按十进制取整、fmtAxis 按 1024 进制显示，
+     直接用十进制会得到 19M/14M/9.5M 这种不圆的刻度。 */
+  const niceScale = v => v >= 1048576 ? niceCeil(v / 1048576) * 1048576
+                     : v >= 1024 ? niceCeil(v / 1024) * 1024
+                     : niceCeil(v);
+  const top = niceScale(maxV * 1.15);
+
+  // 网格 + Y 轴：只留水平细线，像坐标纸
+  g.font = '10px ' + C.ui;
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  g.setLineDash([2, 6]);
+  for(let i = 0; i <= 4; i++){
+    const y = padT + ih * i / 4;
+    g.strokeStyle = C.grid;
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(padL, Math.round(y) + .5); g.lineTo(W - padR, Math.round(y) + .5); g.stroke();
+    g.fillStyle = C.ink3;
+    g.fillText(fmtAxis(top * (1 - i / 4)), padL - 9, y);
+  }
+  g.setLineDash([]);
+  // X 轴：短窗口给秒，标签少而准，避免同一分钟出现两遍
+  const maxT = span <= 600 ? 5 : 7;
+  const nT = Math.max(2, Math.min(maxT, Math.floor(iw / (span <= 600 ? 150 : 118))));
+  g.textBaseline = 'top';
+  for(let i = 0; i <= nT; i++){
+    const t = start + span * i / nT;
+    const txt = timeLabel(t, span);
+    // 首尾标签贴边会被裁一半，改为向内对齐
+    g.fillStyle = C.ink3;
+    if(i === 0){
+      g.textAlign = 'left';
+      g.fillText(txt, padL, H - padB + 6);
+    }else if(i === nT){
+      g.textAlign = 'right';
+      g.fillText(txt, W - padR, H - padB + 6);
+    }else{
+      g.textAlign = 'center';
+      g.fillText(txt, padL + iw * i / nT, H - padB + 6);
+    }
+  }
+
+  if(!pts.length){
+    g.fillStyle = C.ink3;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('等待采样…', padL + iw / 2, padT + ih / 2);
+    return;
+  }
+
+  const X = t => padL + (t - start) / span * iw;
+  const Y = v => padT + ih * (1 - Math.min(v, top) / top);
+
+  // 用相邻点中点做二次曲线：点数多时也不显锯齿，视觉更顺
+  function trace(idx){
+    g.beginPath();
+    if(pts.length < 3){
+      pts.forEach((p, i) => { const x = X(p[0]), y = Y(p[idx]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      return;
+    }
+    g.moveTo(X(pts[0][0]), Y(pts[0][idx]));
+    for(let i = 1; i < pts.length - 1; i++){
+      const p = pts[i], n = pts[i + 1];
+      const cx = X(p[0]), cy = Y(p[idx]);
+      g.quadraticCurveTo(cx, cy, (cx + X(n[0])) / 2, (cy + Y(n[idx])) / 2);
+    }
+    const lp = pts[pts.length - 1];
+    g.lineTo(X(lp[0]), Y(lp[idx]));
+  }
+  function series(idx, color, fill){
+    const grad = g.createLinearGradient(0, padT, 0, padT + ih);
+    grad.addColorStop(0, fill);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    trace(idx);
+    g.lineTo(X(pts[pts.length - 1][0]), padT + ih);
+    g.lineTo(X(pts[0][0]), padT + ih);
+    g.closePath();
+    g.fillStyle = grad; g.fill();
+
+    trace(idx);
+    g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round'; g.lineCap = 'round';
+    g.shadowColor = hexA(color, .55); g.shadowBlur = 9;
+    g.stroke(); g.shadowBlur = 0;
+
+    // 末端落点：曲线「正在这里」
+    const lp = pts[pts.length - 1];
+    g.beginPath(); g.arc(X(lp[0]), Y(lp[idx]), 2.4, 0, 6.283);
+    g.fillStyle = color; g.fill();
+  }
+  series(1, C.dn, hexA(C.dn, .16));   // 下载
+  series(2, C.up, hexA(C.up, .13));   // 上传
+
+  // 十字线 + 高亮点
+  if(FLOW.hover && FLOW.hover.p){
+    const p = FLOW.hover.p;
+    const x = Math.max(padL, Math.min(W - padR, X(p[0])));
+    g.strokeStyle = C.ink3;
+    g.setLineDash([3, 4]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, padT); g.lineTo(x, padT + ih); g.stroke();
+    g.setLineDash([]);
+    [[1, C.dn], [2, C.up]].forEach(([i, c]) => {
+      const y = Y(p[i]);
+      g.beginPath(); g.arc(x, y, 3, 0, 6.283);
+      g.fillStyle = c; g.fill();
+    });
+  }
+}
+
+function renderFlowStats(){
+  const end = flowEnd(), start = end - FLOW.span, bucket = FLOW.bucket || 1;
+  const pts = (FLOW.points || []).filter(p => p[0] >= start - 1 && p[0] <= end + 1);
+  const ids = ['fUpSum','fUpAvg','fUpMax','fDnSum','fDnAvg','fDnMax'];
+  if(!pts.length){ ids.forEach(id => { $(id).textContent = '—'; }); return; }
+  let upSum = 0, dnSum = 0, upMax = 0, dnMax = 0;
+  for(const p of pts){
+    upSum += p[2] * bucket; dnSum += p[1] * bucket;
+    if(p[2] > upMax) upMax = p[2];
+    if(p[1] > dnMax) dnMax = p[1];
+  }
+  const secs = pts.length * bucket;
+  $('fUpSum').textContent = fmt(upSum);
+  $('fUpAvg').textContent = fmtSpeed(upSum / secs);
+  $('fUpMax').textContent = fmtSpeed(upMax);
+  $('fDnSum').textContent = fmt(dnSum);
+  $('fDnAvg').textContent = fmtSpeed(dnSum / secs);
+  $('fDnMax').textContent = fmtSpeed(dnMax);
+}
+
+let flowTimer = null;
+function scheduleFlowLoad(delay){
+  clearTimeout(flowTimer);
+  flowTimer = setTimeout(loadFlow, delay || 60);
+}
+
+/* ── 缩放 / 平移 ── */
+function bindFlow(){
+  const cv = $('flow');
+  if(!cv) return;
+
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const rect = cv.getBoundingClientRect();
+    const w = rect.width;
+    const iw = Math.max(10, w - PAD.l - PAD.r);
+    const x = Math.min(Math.max(e.clientX - rect.left, PAD.l), w - PAD.r);
+    const frac = (x - PAD.l) / iw;
+
+    const span0 = FLOW.span, end0 = flowEnd();
+    const live = (FLOW.end == null);           // 缩放前是否处于实时跟随
+    const tCursor = (end0 - span0) + frac * span0;
+    const factor = Math.exp((e.deltaY > 0 ? 1 : -1) * 0.22);
+    const span1 = Math.min(SPAN_MAX, Math.max(SPAN_MIN, span0 * factor));
+
+    FLOW.span = span1;
+    if(live){
+      /* 实时模式下缩放只改跨度，右边界永远贴着“现在”——
+         否则以光标为锚点收缩会把 end 钉成历史时刻，
+         之后每秒的实时刷新条件不再成立，画面就定格了。 */
+      FLOW.end = null;
+    }else{
+      let end1 = tCursor + (end0 - tCursor) * (span1 / span0);
+      const now = nowSec();
+      if(end1 > now) end1 = now;
+      // 缩放到右端碰到“现在”时自动回到实时跟随
+      FLOW.end = (end1 >= now - 1.5) ? null : Math.round(end1);
+    }
+    $('cWin').textContent = spanText(span1) + (FLOW.end == null ? ' · 实时' : '');
+    drawFlow();
+    scheduleFlowLoad(60);
+  }, {passive: false});
+
+  cv.addEventListener('pointerdown', e => {
+    if(window.__gridDrag) return;
+    FLOW.dragging = true;
+    FLOW.dragX = e.clientX;
+    FLOW.dragEnd = flowEnd();
+    cv.setPointerCapture(e.pointerId);
+    cv.style.cursor = 'grabbing';
+  });
+
+  cv.addEventListener('pointermove', e => {
+    if(window.__gridDrag){ FLOW.dragging = false; $('flowTip').hidden = true; return; }
+    if(FLOW.dragging){
+      const iw = Math.max(10, cv.clientWidth - PAD.l - PAD.r);
+      const dt = -((e.clientX - FLOW.dragX) / iw) * FLOW.span;
+      let end1 = FLOW.dragEnd + dt;
+      const now = nowSec();
+      if(end1 > now) end1 = now;
+      FLOW.end = (end1 >= now - 0.6) ? null : Math.round(end1);
+      drawFlow();
+      $('cWin').textContent = spanText(FLOW.span) + (FLOW.end == null ? ' · 实时' : '');
+      scheduleFlowLoad(140);
+      return;
+    }
+    // 悬浮提示
+    const rect = cv.getBoundingClientRect();
+    const w = cv.clientWidth;
+    const iw = Math.max(10, w - PAD.l - PAD.r);
+    const x = Math.min(Math.max(e.clientX - rect.left, PAD.l), w - PAD.r);
+    const end = flowEnd(), span = FLOW.span;
+    const t = (end - span) + (x - PAD.l) / iw * span;
+
+    let best = null, bd = Infinity;
+    for(const p of FLOW.points){
+      const d = Math.abs(p[0] - t);
+      if(d < bd){ bd = d; best = p; }
+    }
+    FLOW.hover = best ? {p: best} : null;
+    drawFlow();
+
+    const tip = $('flowTip');
+    if(best){
+      const d = new Date(best[0] * 1000);
+      const hh = String(d.getHours()).padStart(2,'0');
+      const mm = String(d.getMinutes()).padStart(2,'0');
+      const ss = String(d.getSeconds()).padStart(2,'0');
+      tip.hidden = false;
+      tip.style.left = Math.min(Math.max(x, 70), w - 70) + 'px';
+      tip.style.top = Math.max(30, e.clientY - rect.top) + 'px';
+      tip.innerHTML =
+        `<div class="tt">${hh}:${mm}:${ss}</div>` +
+        `<div>↓ ${fmtSpeed(best[1])}</div>` +
+        `<div>↑ ${fmtSpeed(best[2])}</div>`;
+    }else{
+      tip.hidden = true;
+    }
+  });
+
+  const stopDrag = () => {
+    if(!FLOW.dragging) return;
+    FLOW.dragging = false;
+    cv.style.cursor = 'crosshair';
+    scheduleFlowLoad(40);
+  };
+  cv.addEventListener('pointerup', stopDrag);
+  cv.addEventListener('pointercancel', stopDrag);
+  cv.addEventListener('pointerleave', () => {
+    stopDrag();
+    FLOW.hover = null;
+    $('flowTip').hidden = true;
+    drawFlow();
+  });
+
+  $('cReset').onclick = () => {
+    FLOW.span = 300; FLOW.end = null; FLOW.hover = null;
+    $('flowTip').hidden = true;
+    loadFlow();
+  };
+}
+
+/* ── 底部总览条（24h） ── */
+async function loadBrush(){
+  if(!FLOW.iface) return;
+  try{
+    const r = await fetch(`/api/series?iface=${encodeURIComponent(FLOW.iface)}&span=86400&end=${nowSec()}&${scopeQ()}`);
+    if(!r.ok) return;
+    const d = await r.json();
+    FLOW.day = d.points || [];
+    FLOW.dayTs = nowSec();
+    drawBrush();
+  }catch(e){}
+}
+
+function drawBrush(){
+  const cv = $('brush');
+  if(!cv) return;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if(!W || !H) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+
+  const C = themeColors();
+
+  /* 原来先铺一层 grid 色填满整条轨道，浅色主题下就是一条灰带，像没加载出来。
+     改成只留一条底部基线，轨道本身透明，条内就是「24 小时的流量形状」。 */
+  g.fillStyle = C.grid;
+  g.fillRect(0, H - 3, W, 1);
+
+  const pts = FLOW.day || [];
+  if(pts.length){
+    const now = nowSec(), ds = now - 86400;
+    const maxV = Math.max(1, ...pts.map(p => Math.max(p[1], p[2])));
+    const X = t => ((t - ds) / 86400) * W;
+    /* 24 小时里大部分时段只有峰值的几个百分点，线性比例画出来贴在底边看不见。
+       开方后低流量能看见轮廓，峰仍然到顶，形状不至于失真。 */
+    const Y = v => (H - 4) - Math.sqrt(Math.min(1, v / maxV)) * (H - 10);
+    const grad = g.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, hexA(C.dn, .42));
+    grad.addColorStop(1, hexA(C.dn, .04));
+    g.beginPath();
+    pts.forEach((p, i) => {
+      const x = X(p[0]), y = Math.min(Y(p[1]), Y(p[2]));
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.lineTo(X(pts[pts.length - 1][0]), H - 3);
+    g.lineTo(X(pts[0][0]), H - 3);
+    g.closePath();
+    g.fillStyle = grad; g.fill();
+  }
+
+  // 当前窗口
+  const end = flowEnd(), start = end - FLOW.span;
+  /* 「近 5 分」在 24 小时轨道上只有 5px 宽，贴到最右时边框会被裁掉一半，
+     看起来像一根杂线。夹在 [0, W-3] 内，并保证至少 5px 可见。 */
+  let x1 = ((start - (nowSec() - 86400)) / 86400) * W;
+  let x2 = ((end - (nowSec() - 86400)) / 86400) * W;
+  x1 = Math.min(Math.max(0, x1), W - 10);
+  x2 = Math.min(W - 1, Math.max(x1 + 9, x2));
+  const wRect = x2 - x1;
+  /* 选中窗口要一眼看得出来：淡填充 + 实边框 + 顶部两道提手 */
+  g.fillStyle = hexA(C.up, .26);
+  g.fillRect(x1, 2, wRect, H - 5);
+  g.strokeStyle = C.up;
+  g.lineWidth = 1.2;
+  g.strokeRect(x1 + .6, 2.6, Math.max(2, wRect - 1.2), H - 6);
+  if(wRect >= 14){
+    g.fillStyle = C.up;
+    g.fillRect(x1 + wRect / 2 - 6, 3.4, 12, 1.6);
+  }
+}
+
+function bindBrush(){
+  const cv = $('brush');
+  if(!cv) return;
+  let drag = null;
+
+  const seek = (clientX, center) => {
+    const rect = cv.getBoundingClientRect();
+    const W = Math.max(1, rect.width);
+    const frac = Math.min(1, Math.max(0, (clientX - rect.left) / W));
+    const t = (nowSec() - 86400) + frac * 86400;
+    const now = nowSec();
+    let end1 = center ? t + FLOW.span / 2 : t;
+    if(end1 > now) end1 = now;
+    FLOW.end = (end1 >= now - 0.6) ? null : Math.round(end1);
+    $('cWin').textContent = spanText(FLOW.span) + (FLOW.end == null ? ' · 实时' : '');
+    drawBrush();
+    scheduleFlowLoad(90);
+  };
+
+  cv.addEventListener('pointerdown', e => {
+    if(window.__gridDrag) return;
+    drag = {x: e.clientX, end: flowEnd()};
+    cv.setPointerCapture(e.pointerId);
+    seek(e.clientX, true);
+  });
+  cv.addEventListener('pointermove', e => {
+    if(window.__gridDrag){ drag = null; return; }
+    if(!drag) return;
+    const W = Math.max(1, cv.clientWidth);
+    const dt = -((e.clientX - drag.x) / W) * 86400;
+    const now = nowSec();
+    let end1 = Math.min(now, drag.end + dt);
+    FLOW.end = (end1 >= now - 0.6) ? null : Math.round(end1);
+    $('cWin').textContent = spanText(FLOW.span) + (FLOW.end == null ? ' · 实时' : '');
+    drawBrush();
+    scheduleFlowLoad(140);
+  });
+  const up = () => { drag = null; scheduleFlowLoad(40); };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+}
+
+async function initFlow(){
+  await loadIfaces();
+  bindFlow();
+  bindBrush();
+  await loadFlow();
+  loadBrush();
+
+  // 实时跟随：仅当处于“实时”且首页可见时每秒刷新
+  setInterval(() => {
+    if(!$('dash').hidden && FLOW.end == null && !FLOW.dragging) loadFlow();
+  }, 1000);
+  setInterval(() => { if(!$('dash').hidden) loadBrush(); }, 30000);
+  setInterval(loadIfaces, 60000);
+
+  if(window.ResizeObserver){
+    new ResizeObserver(() => { drawFlow(); drawBrush(); }).observe(document.querySelector('.chartCard'));
+  }
+}
+
+/* ── 版本角标 ──
+   版本号不在前端写死，统一从后端 /api/version 取，避免「页面显示 v1.0 而代码已是 v1.2」。
+   构建时间由后端按 main.py / index.html 的 mtime 自动算，覆盖文件即前移，
+   所以角标上的时间就是「这份代码是什么时候部署的」。 */
+async function loadVersion(){
+  const el = $('ver');
+  try{
+    const r = await fetch('/api/version', {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const utc = new Date(d.build * 1000);
+    const p = n => String(n).padStart(2, '0');
+    el.textContent = `v${d.version} · ${utc.getMonth() + 1}-${p(utc.getDate())} ${p(utc.getHours())}:${p(utc.getMinutes())}`;
+    el.title = `netflow-monitor v${d.version}\n构建：${d.build_text}\n已运行：${Math.floor(d.uptime / 60)} 分钟`;
+  }catch(e){
+    el.textContent = 'v— · 版本接口不可用';
+    el.title = '无法获取 /api/version：' + e.message;
+  }
+}
+
+/* ── 启动 ── */
+loadScope();
+applyHash();
+loadVersion();
+initFlow();
+refreshDash();
+setInterval(refreshDash, 2000);
+setInterval(() => {
+  if(!$('detail').hidden && document.activeElement !== $('q')) loadEnts();
+}, ENT_MS);
+setInterval(() => {
+  if(!$('hist').hidden && history.cur) loadDay(history.cur);
+  if(!$('hist').hidden) loadWeek();      // 内部有 5 分钟缓存，不会每次真拉数据
+}, HIST_MS);
+
+let rzTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(() => {
+    if(!$('hist').hidden && history.cur){
+      drawHistChart();
+      drawWeekTrend();
+    }
+    if(!$('drawer').hidden && curKey) loadEntity(curKey);
+  }, 200);
+});
+
+
+</script>
+</body>
+</html>
