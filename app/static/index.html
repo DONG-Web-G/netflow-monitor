@@ -1802,6 +1802,8 @@ function switchView(v){
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   switchView(t.dataset.view);
+  // 从历史页切回仪表盘时立即补一次实时数据，不等下一个 2 秒节拍
+  if(t.dataset.view === 'dash'){ refreshDash(); loadFlow(); }
   // 注意：本文件里的 history 是自定义的统计对象，会遮蔽 window.history
   window.history.replaceState(null, '', '#' + t.dataset.view);
   window.scrollTo(0, 0);
@@ -2065,6 +2067,7 @@ let DASH = null;
 
 let dashBusy = false;
 let connOk = true;
+let dashFails = 0;
 // 顶部绿色状态点要与真实请求结果一致：只要任一主轮询失败就变红，
 // 恢复后立即转绿，用户一眼能分清「后端断连」和「只是暂时没流量」。
 function setConnState(ok){
@@ -2087,15 +2090,17 @@ function applyDegraded(dg){
 }
 async function refreshDash(){
   if(dashBusy) return;                 // 上一轮还没回来就不叠加
+  if($('dash').hidden) return;          // 仪表盘不可见时不轮询，避免和历史页预取抢 HTTP/1.1 连接
   dashBusy = true;
   const ctrl = new AbortController();
-  const to = setTimeout(() => ctrl.abort(), 6000);
+  const to = setTimeout(() => ctrl.abort(), 10000);
   try{
     const q = (FLOW.iface ? ('iface=' + encodeURIComponent(FLOW.iface) + '&') : '') + scopeQ();
     const r = await fetch('/api/overview?' + q, {signal: ctrl.signal});
     if(!r.ok) throw new Error('HTTP ' + r.status);
     DASH = await r.json();
     if(DASH && DASH.error) throw new Error(DASH.error);
+    dashFails = 0;
     setConnState(true);
     const d = DASH;
 
@@ -2121,6 +2126,10 @@ async function refreshDash(){
     renderLive(d.live_top, d.apps_live);
     applyDegraded(d.degraded);
   }catch(e){
+    // abort 只是这一次请求排队太久被放弃，2 秒后会重试，不能当「后端断连」报错
+    if(e && e.name === 'AbortError') return;
+    // 连续两次真实网络/HTTP 错误才提示断连，避免单次抖动误报
+    if(++dashFails < 2) return;
     setConnState(false);
     $('sub').textContent = '连接失败，重试中…';
   }finally{
@@ -3213,10 +3222,11 @@ function prefetchDays(list, limit){
   const days = (list || []).slice(0, limit || 14).map(x => typeof x === 'string' ? x : x.day);
   let i = 0;
   const step = () => {
-    if(i >= days.length) return;
+    // 离开历史页就停，别让后台预取占满浏览器同域 6 个连接、拖垮实时轮询
+    if(i >= days.length || $('hist').hidden) return;
     const day = days[i++];
     if(!peekDay(day)) fetchDay(day).catch(() => {});
-    prefetchTimer = setTimeout(step, 130);  // 串一点：并发抢 SQLite 反而每个都变慢
+    prefetchTimer = setTimeout(step, 500);  // 串行 + 留足间隔，不与主轮询抢连接
   };
   prefetchTimer = setTimeout(step, 300);
 }
@@ -3543,7 +3553,8 @@ async function loadFlow(){
     ok = true;
     setConnState(true);
   }catch(e){
-    setConnState(false);
+    // 超时 abort 与网络断开要区分开：前者只是排队久，不判为断连
+    if(e && e.name !== 'AbortError') setConnState(false);
   }finally{
     clearTimeout(to);
     flowBusy = false;
@@ -3945,10 +3956,10 @@ async function initFlow(){
   await loadFlow();
   loadBrush();
 
-  // 实时跟随：仅当处于“实时”且首页可见时每秒刷新
+  // 实时跟随：仅当处于“实时”且首页可见时刷新（2 秒节拍，与总览对齐，减少连接竞争）
   setInterval(() => {
     if(!$('dash').hidden && FLOW.end == null && !FLOW.dragging) loadFlow();
-  }, 1000);
+  }, 2000);
   setInterval(() => { if(!$('dash').hidden) loadBrush(); }, 30000);
   setInterval(loadIfaces, 60000);
 
