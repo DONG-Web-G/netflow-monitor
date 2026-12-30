@@ -3153,6 +3153,10 @@ function selectDay(day){
   history.cur = day;
   markDay(day);
   paintDayHead(day);          // 日期标题立刻变，不等网络
+  // 用户主动切换日期时暂停后台预取，避免同域连接被预取占住、拖慢本次点击的响应
+  prefetchPauseUntil = Date.now() + 2500;
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(prefetchTick, 300);
   loadDay(day);
 }
 
@@ -3216,19 +3220,26 @@ async function fetchDay(day){
 /* 空闲时把最近两周的详情逐天拉进缓存：日期条上最常点的就是最近几天，
    备好之后点击是 0 延迟。串行 + 间隔，不和首屏请求抢带宽。 */
 let prefetchTimer = 0;
+let prefetchPauseUntil = 0;
+let prefetchDaysQueue = [];
+let prefetchIdx = 0;
+function prefetchTick(){
+  // 离开历史页就停，别让后台预取占满浏览器同域 6 个连接、拖垮实时轮询
+  if($('hist').hidden || prefetchIdx >= prefetchDaysQueue.length) return;
+  if(Date.now() < prefetchPauseUntil){
+    prefetchTimer = setTimeout(prefetchTick, 300);
+    return;
+  }
+  const day = prefetchDaysQueue[prefetchIdx++];
+  if(!peekDay(day)) fetchDay(day).catch(() => {});
+  prefetchTimer = setTimeout(prefetchTick, 250);
+}
 function prefetchDays(list, limit){
   clearTimeout(prefetchTimer);
   // list 可能是 [{day,...}] 也可能是 ['YYYY-MM-DD']，统一成日期字符串
-  const days = (list || []).slice(0, limit || 14).map(x => typeof x === 'string' ? x : x.day);
-  let i = 0;
-  const step = () => {
-    // 离开历史页就停，别让后台预取占满浏览器同域 6 个连接、拖垮实时轮询
-    if(i >= days.length || $('hist').hidden) return;
-    const day = days[i++];
-    if(!peekDay(day)) fetchDay(day).catch(() => {});
-    prefetchTimer = setTimeout(step, 500);  // 串行 + 留足间隔，不与主轮询抢连接
-  };
-  prefetchTimer = setTimeout(step, 300);
+  prefetchDaysQueue = (list || []).slice(0, limit || 14).map(x => typeof x === 'string' ? x : x.day);
+  prefetchIdx = 0;
+  prefetchTimer = setTimeout(prefetchTick, 300);
 }
 
 function paintDayHead(day){
