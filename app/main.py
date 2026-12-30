@@ -265,12 +265,38 @@ def mem_tidy():
     CPython/glibc 通常只标记为空闲而不还给系统，长期运行会让 RSS 只涨不跌。
     """
     while True:
-        time.sleep(600)
         try:
+            time.sleep(600)
             gc.collect()
             malloc_trim()
         except Exception as e:
             print(f"[mem] tidy: {e}", flush=True)
+            time.sleep(60)
+
+
+def wal_tidy():
+    """定期收缩 WAL 文件。
+
+    SQLite 在 WAL 模式下只在 checkpoint 时回收 -wal，只有写入的最后一条连接
+    关闭时才自动 TRUNCATE；本程序为每条线程保留长连接，导致 -wal 只涨不缩。
+    超过 16MB 主动做一次 TRUNCATE checkpoint（有读事务时会稍后重试）。
+    """
+    while True:
+        try:
+            time.sleep(300)
+            wal = DB_PATH + "-wal"
+            try:
+                size = os.path.getsize(wal)
+            except OSError:
+                continue
+            if size < 16 * 1024 * 1024:
+                continue
+            conn = db()
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            conn.close()
+            print(f"[wal] 收缩完成，释放约 {size // 1048576}MB WAL", flush=True)
+        except Exception as e:
+            print(f"[wal] 收缩失败（稍后重试）: {e}", flush=True)
 
 
 def key_hash(s):
@@ -379,7 +405,9 @@ def db():
     if conn is not None:
         return conn
     raw = sqlite3.connect(DB_PATH, timeout=15)
-    raw.execute("PRAGMA journal_mode=WAL")
+    # journal_mode=WAL 是数据库级设置，只需在 init_db() 里设一次。
+    # 之前每条线程首次 db() 都执行它，会争抢写锁并打印 database is locked。
+    raw.execute("PRAGMA busy_timeout=15000")  # 写锁竞争时等待而非立刻抛错
     raw.execute("PRAGMA synchronous=NORMAL")
     raw.execute("PRAGMA cache_size=-2048")   # 每连接页缓存上限 2MB，防止大查询撑爆内存
     raw.execute("PRAGMA temp_store=FILE")    # GROUP BY 的临时表落盘，不占常驻内存
@@ -392,6 +420,8 @@ def db():
 def init_db():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     conn = db()
+    # WAL 模式只在启动时设一次，避免高并发下每个工作线程争抢写锁
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
     # 老库迁移：补 lan_rx/lan_tx 列（默认 0，历史数据无法回溯，按外网计）
     for table in ("samples", "hourly", "daily", "iface_daily", "iface_samples"):
@@ -919,7 +949,9 @@ def sync_nft(entities):
             rules_ok = True
         else:
             # 批量失败则逐条重试，避免一条坏规则堵住全部
-            print(f"[nft] 批量加规则失败，改逐条: {(r.stderr or '').strip()[:100]}", flush=True)
+            # r 可能为 None（nft 调用超时/异常），不能直接读 r.stderr
+            err = (r.stderr if r else "nft 调用超时") or ""
+            print(f"[nft] 批量加规则失败，改逐条: {err.strip()[:100]}", flush=True)
             for e, h in need_total:
                 rel, lvl = e["rel"], e["level"]
                 one = "\n".join([
@@ -930,7 +962,7 @@ def sync_nft(entities):
                 if rr and rr.returncode == 0:
                     added += 1
                 elif added < 3:
-                    print(f"[nft] {e['name']}: {(rr.stderr or '').strip()[:90]}", flush=True)
+                    print(f"[nft] {e['name']}: {((rr.stderr if rr else 'nft 调用超时') or '').strip()[:90]}", flush=True)
             for e, h in need_lan:
                 rel, lvl = e["rel"], e["level"]
                 one = "\n".join([
@@ -941,7 +973,7 @@ def sync_nft(entities):
                 if rr and rr.returncode == 0:
                     added += 1
                 elif added < 3:
-                    print(f"[nft] {e['name']} LAN: {(rr.stderr or '').strip()[:90]}", flush=True)
+                    print(f"[nft] {e['name']} LAN: {((rr.stderr if rr else 'nft 调用超时') or '').strip()[:90]}", flush=True)
     if added:
         print(f"[nft] 新增 {added} 条实体规则", flush=True)
     if rules_ok:
@@ -1405,11 +1437,16 @@ def nethogs_args():
     """探测 nethogs 是否支持 -p（关闭混杂模式，减少无关帧捕获）。
 
     老版本没有该参数，硬加会让 nethogs 直接退出；探测一次后缓存。
+    注意：nethogs -h 在容器重启瞬间可能超时返回 None，这不代表「不支持 -p」，
+    不能把错误结论永久缓存下来，否则会一直丢失这项优化。
     """
     global _NETHOGS_ARGS
     if _NETHOGS_ARGS is None:
-        r = sh(["nethogs", "-h"], timeout=5)
+        r = sh(["nethogs", "-h"], timeout=10)
         txt = ((r.stdout or "") + (r.stderr or "")) if r else ""
+        if not txt:
+            print("[nethogs] -h 探测超时/无输出，暂用基础参数，稍后重试", flush=True)
+            return ["nethogs", "-t"]
         args = ["nethogs", "-t"]
         if "-p" in txt:
             args.append("-p")
@@ -1504,41 +1541,53 @@ def nethogs_thread():
 
 
 def flush_nethogs():
-    """把 nethogs 累积的增量落库"""
+    """把 nethogs 累积的增量落库（异常不能让线程静默死亡或丢数据）"""
     while True:
-        time.sleep(INTERVAL)
-        with lock:
-            acc = state["nethogs_acc"]
-            state["nethogs_acc"] = {}
-        if not acc:
-            continue
-        now = int(time.time())
-        hour = now // 3600 * 3600
-        day = datetime.date.fromtimestamp(now).isoformat()
-        conn = db()
-        for app, (rx, tx) in acc.items():
-            rx, tx = int(rx), int(tx)
-            if rx <= 0 and tx <= 0:
+        acc = {}
+        try:
+            time.sleep(INTERVAL)
+            with lock:
+                acc = state["nethogs_acc"]
+                state["nethogs_acc"] = {}
+            if not acc:
                 continue
-            key = "app:" + app
-            # nethogs 拿不到按目的 IP 的拆分，lan 写 -1 表示「未知」（外网/局域网不可分）
-            for sql, args in (
-                ("INSERT INTO samples(ts,kind,key,name,rx,tx,lan_rx,lan_tx) "
-                 "VALUES(?,?,?,?,?,?,?,?) "
-                 "ON CONFLICT(ts,kind,key) DO UPDATE SET rx=rx+excluded.rx, tx=tx+excluded.tx",
-                 (now, "app", key, app, rx, tx, -1, -1)),
-                ("INSERT INTO hourly(hour,kind,key,name,rx,tx,lan_rx,lan_tx) "
-                 "VALUES(?,?,?,?,?,?,?,?) "
-                 "ON CONFLICT(hour,kind,key) DO UPDATE SET rx=rx+excluded.rx, tx=tx+excluded.tx",
-                 (hour, "app", key, app, rx, tx, -1, -1)),
-                ("INSERT INTO daily(day,kind,key,name,rx,tx,lan_rx,lan_tx) "
-                 "VALUES(?,?,?,?,?,?,?,?) "
-                 "ON CONFLICT(day,kind,key) DO UPDATE SET rx=rx+excluded.rx, tx=tx+excluded.tx",
-                 (day, "app", key, app, rx, tx, -1, -1)),
-            ):
-                conn.execute(sql, args)
-        conn.commit()
-        conn.close()
+            now = int(time.time())
+            hour = now // 3600 * 3600
+            day = datetime.date.fromtimestamp(now).isoformat()
+            conn = db()
+            for app, (rx, tx) in acc.items():
+                rx, tx = int(rx), int(tx)
+                if rx <= 0 and tx <= 0:
+                    continue
+                key = "app:" + app
+                # nethogs 拿不到按目的 IP 的拆分，lan 写 -1 表示「未知」（外网/局域网不可分）
+                for sql, args in (
+                    ("INSERT INTO samples(ts,kind,key,name,rx,tx,lan_rx,lan_tx) "
+                     "VALUES(?,?,?,?,?,?,?,?) "
+                     "ON CONFLICT(ts,kind,key) DO UPDATE SET rx=rx+excluded.rx, tx=tx+excluded.tx",
+                     (now, "app", key, app, rx, tx, -1, -1)),
+                    ("INSERT INTO hourly(hour,kind,key,name,rx,tx,lan_rx,lan_tx) "
+                     "VALUES(?,?,?,?,?,?,?,?) "
+                     "ON CONFLICT(hour,kind,key) DO UPDATE SET rx=rx+excluded.rx, tx=tx+excluded.tx",
+                     (hour, "app", key, app, rx, tx, -1, -1)),
+                    ("INSERT INTO daily(day,kind,key,name,rx,tx,lan_rx,lan_tx) "
+                     "VALUES(?,?,?,?,?,?,?,?) "
+                     "ON CONFLICT(day,kind,key) DO UPDATE SET rx=rx+excluded.rx, tx=tx+excluded.tx",
+                     (day, "app", key, app, rx, tx, -1, -1)),
+                ):
+                    conn.execute(sql, args)
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"[flush_nethogs] 落库失败，下轮补写: {e}", flush=True)
+            if acc:
+                with lock:
+                    old = state["nethogs_acc"]
+                    for app, (rx, tx) in acc.items():
+                        a = old.setdefault(app, [0, 0])
+                        a[0] += rx
+                        a[1] += tx
+            time.sleep(INTERVAL)
 
 
 def cleanup():
@@ -1550,15 +1599,18 @@ def cleanup():
       否则历史页点开 3 天前的日期，逐时图会是空的
     """
     while True:
-        time.sleep(3600)
-        now = int(time.time())
-        app_cut = now - 3 * 86400
-        ifc_cut = now - 30 * 86400
-        conn = db()
-        conn.execute("DELETE FROM samples WHERE ts < ?", (app_cut,))
-        conn.execute("DELETE FROM iface_samples WHERE ts < ?", (ifc_cut,))
-        conn.commit()
-        conn.close()
+        try:
+            time.sleep(3600)
+            now = int(time.time())
+            app_cut = now - 3 * 86400
+            ifc_cut = now - 30 * 86400
+            conn = db()
+            conn.execute("DELETE FROM samples WHERE ts < ?", (app_cut,))
+            conn.execute("DELETE FROM iface_samples WHERE ts < ?", (ifc_cut,))
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"[cleanup] 清理失败（稍后重试）: {e}", flush=True)
 
 
 def iface_loop():
@@ -1673,17 +1725,20 @@ def docker_watchdog():
     """
     bad = 0
     while True:
-        time.sleep(10)
-        v = docker_json("/version")
-        if isinstance(v, dict) and v.get("Version"):
-            bad = 0
-            continue
-        bad += 1
-        if bad >= 6 and DOCKER_HEALTH.get("ever_ok"):
-            print("[docker] socket 持续不可用 60 秒，退出容器以重建挂载后自愈", flush=True)
-            sys.stdout.flush()
-            time.sleep(2)
-            os._exit(1)
+        try:
+            time.sleep(10)
+            v = docker_json("/version")
+            if isinstance(v, dict) and v.get("Version"):
+                bad = 0
+                continue
+            bad += 1
+            if bad >= 6 and DOCKER_HEALTH.get("ever_ok"):
+                print("[docker] socket 持续不可用 60 秒，退出容器以重建挂载后自愈", flush=True)
+                sys.stdout.flush()
+                time.sleep(2)
+                os._exit(1)
+        except Exception as e:
+            print(f"[docker] watchdog 异常（继续监控）: {e}", flush=True)
 
 
 def start_workers():
@@ -1692,6 +1747,7 @@ def start_workers():
     threading.Thread(target=nethogs_thread, daemon=True).start()
     threading.Thread(target=flush_nethogs, daemon=True).start()
     threading.Thread(target=cleanup, daemon=True).start()
+    threading.Thread(target=wal_tidy, daemon=True).start()
     threading.Thread(target=iface_loop, daemon=True).start()
     threading.Thread(target=mem_tidy, daemon=True).start()
 
@@ -2058,8 +2114,12 @@ def api_entity():
         v = smap.get(b, (0, 0))
         recent.append({"ts": b, "rx": v[0], "tx": v[1]})
 
+    # 峰值按当前口径挑选「最高的一天」，否则外网口径下会挑到内网总量大的那天
+    peak_expr = ("rx" if scope == "all" else
+                 "CASE WHEN lan_rx>=0 THEN lan_rx ELSE 0 END" if scope == "lan" else
+                 "CASE WHEN lan_rx>=0 THEN rx-lan_rx ELSE rx END")
     peak = conn.execute(
-        "SELECT day,rx,tx,lan_rx,lan_tx FROM daily WHERE key=? ORDER BY rx DESC LIMIT 1",
+        f"SELECT day,rx,tx,lan_rx,lan_tx FROM daily WHERE key=? ORDER BY {peak_expr} DESC LIMIT 1",
         (key,)).fetchone()
 
     # ── 排行：日/周/月/总 × 下载/上传/总/局域网/外网。一次聚合拿到全部实体的四个区间，再算名次 ──
@@ -2397,7 +2457,7 @@ def api_days():
 
 
 # 每日详情缓存：历史日期的聚合结果不会再变，命中后直接返回，
-# 切日期不再等数据库；今天还在长，给 20 秒过期。key=(day, scope)。
+# 切日期不再等数据库；今天还在长，给 20 秒过期。key=(day, scope, iface)。
 _DAY_CACHE = {}
 _DAY_CACHE_LOCK = threading.Lock()
 _DAY_CACHE_TTL_TODAY = 20
@@ -2411,8 +2471,9 @@ def api_day(day):
     except (ValueError, TypeError):
         return jsonify({"error": "日期格式无效，应为 YYYY-MM-DD"}), 400
     scope = scope_arg()
+    iface = (request.args.get("iface") or IFACE).strip()
     today = time.strftime("%Y-%m-%d")
-    ck = (day, scope)
+    ck = (day, scope, iface)
     now = time.time()
     with _DAY_CACHE_LOCK:
         hit = _DAY_CACHE.get(ck)
@@ -2426,12 +2487,19 @@ def api_day(day):
         col_rx, col_tx = "rx-lan_rx", "tx-lan_tx"
     else:
         col_rx, col_tx = "rx", "tx"
-    tot = conn.execute(
-        f"SELECT {col_rx},{col_tx} FROM iface_daily WHERE day=?", (day,)).fetchone() or (0, 0)
+    if iface == IFACE:
+        tot = conn.execute(
+            f"SELECT {col_rx},{col_tx} FROM iface_daily WHERE day=?", (day,)).fetchone() or (0, 0)
+    else:
+        # iface_daily 只存默认网口，切到其它网口时按 iface_samples 汇总当日
+        t = conn.execute(
+            f"SELECT SUM({col_rx}),SUM({col_tx}) FROM iface_samples "
+            f"WHERE iface=? AND ts>=? AND ts<?", (iface, day_ts, day_ts + 86400)).fetchone()
+        tot = (t[0] or 0, t[1] or 0) if t else (0, 0)
     hours = conn.execute(
         f"SELECT CAST(ts/3600 AS INTEGER)*3600 AS h, SUM({col_rx}), SUM({col_tx}) "
         f"FROM iface_samples WHERE iface=? AND ts>=? AND ts<? "
-        f"GROUP BY h ORDER BY h", (IFACE, day_ts, day_ts + 86400)).fetchall()
+        f"GROUP BY h ORDER BY h", (iface, day_ts, day_ts + 86400)).fetchall()
 
     if scope == "all":
         rows = conn.execute(
@@ -2454,7 +2522,7 @@ def api_day(day):
     hmap = {int((h[0] - base) // 3600): (h[1], h[2]) for h in hours}
     series = [{"h": i, "rx": hmap.get(i, (0, 0))[0], "tx": hmap.get(i, (0, 0))[1]}
               for i in range(24)]
-    payload = {"day": day, "rx": tot[0], "tx": tot[1],
+    payload = {"day": day, "iface": iface, "rx": tot[0], "tx": tot[1],
                "hours": series, "items": fmt_rows(rows)}
     with _DAY_CACHE_LOCK:
         if len(_DAY_CACHE) >= 400:

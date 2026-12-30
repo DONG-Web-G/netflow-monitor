@@ -521,7 +521,8 @@ h1{font-size:18px;font-weight:750;letter-spacing:-.015em;line-height:1.2;white-s
   display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-3);margin-top:3px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.livedot{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(52,211,153,.16);flex:0 0 auto}
+.livedot{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(52,211,153,.16);flex:0 0 auto;transition:background .2s,box-shadow .2s}
+.livedot.off{background:var(--bad);box-shadow:0 0 0 3px rgba(251,113,133,.18)}
 
 .tabs{
   display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;
@@ -1920,7 +1921,12 @@ function scoped(o){
 }
 
 /* ── 自定义下拉组件（网络 / 网口）── */
-function escAttr(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+// 后端返回的实体名/内部标识里可能带引号、尖括号（如进程参数、容器名），
+// 拼进 innerHTML 前必须完整转义，避免破坏 DOM 或注入脚本。
+function escAttr(s){ return String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+const esc = escAttr;
 function createDropdown(root, onChange){
   const trigger = root.querySelector('.dd-trigger');
   const valEl = root.querySelector('.dd-val');
@@ -2058,6 +2064,15 @@ themeDD.setItems(THEMES.map(t => ({value:t.id, label:t.name, dot:t.dot})));
 let DASH = null;
 
 let dashBusy = false;
+let connOk = true;
+// 顶部绿色状态点要与真实请求结果一致：只要任一主轮询失败就变红，
+// 恢复后立即转绿，用户一眼能分清「后端断连」和「只是暂时没流量」。
+function setConnState(ok){
+  if(connOk === ok) return;
+  connOk = ok;
+  const dot = document.querySelector('.livedot');
+  if(dot) dot.classList.toggle('off', !ok);
+}
 // 容器归因整段失效时（docker.sock 失效最常见），页面必须显式告知，
 // 否则列表里只剩几个系统服务，用户会以为「流量凭空少了」。
 function applyDegraded(dg){
@@ -2078,7 +2093,10 @@ async function refreshDash(){
   try{
     const q = (FLOW.iface ? ('iface=' + encodeURIComponent(FLOW.iface) + '&') : '') + scopeQ();
     const r = await fetch('/api/overview?' + q, {signal: ctrl.signal});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
     DASH = await r.json();
+    if(DASH && DASH.error) throw new Error(DASH.error);
+    setConnState(true);
     const d = DASH;
 
     // 累计/今日这类统计渲染失败不应拖垮仪表盘：单独兜住
@@ -2103,6 +2121,7 @@ async function refreshDash(){
     renderLive(d.live_top, d.apps_live);
     applyDegraded(d.degraded);
   }catch(e){
+    setConnState(false);
     $('sub').textContent = '连接失败，重试中…';
   }finally{
     clearTimeout(to);
@@ -2160,13 +2179,15 @@ function cardHTML(x, kind, valUp, valDn, tot, max, barm){
   const w1 = Math.round(wrx * 100) / 100;                       // 下载段（占柱条 %）
   const w2 = Math.round((w - wrx) * 100) / 100;                 // 上传段
   const zero = tot > 0 ? '' : ' zero';
-  const initial = String(x.name || '?').trim().charAt(0);
+  const initial = esc(String(x.name || '?').trim().charAt(0));
   const evals = m === 'rx' ? `<span class="d">↓ ${valDn}</span>`
               : m === 'tx' ? `<span class="u">↑ ${valUp}</span>`
               : `<span class="d">↓ ${valDn}</span><span class="u">↑ ${valUp}</span>`;
-  return `<div class="ecard${x.key ? ' click' : ''}${zero}" data-key="${x.key || ''}">
-    <i class="av ${kind}${zero ? ' zero' : ''}">${initial}</i>
-    <div class="eh"><span class="en" title="${x.raw || x.name}">${x.name}</span><span class="tag ${kind}">${kindName[kind] || kind}</span></div>
+  const ck = esc(x.key || ''), cname = esc(x.name || ''), craw = esc(x.raw || x.name || '');
+  const ckind = esc(kind);
+  return `<div class="ecard${x.key ? ' click' : ''}${zero}" data-key="${ck}">
+    <i class="av ${ckind}${zero ? ' zero' : ''}">${initial}</i>
+    <div class="eh"><span class="en" title="${craw}">${cname}</span><span class="tag ${ckind}">${esc(kindName[kind] || kind)}</span></div>
     <div class="ebar"><i class="b1" style="width:${w1}%"></i><i class="b2" style="width:${w2}%"></i></div>
     <div class="ev">${evals}</div>
   </div>`;
@@ -2697,10 +2718,11 @@ function entCard(x, max, pos){
     const ws = (o.rx - o.lan.rx) + (o.tx - o.lan.tx);
     tip = ` title="内网 ${fmt(ls)} · 外网 ${fmt(ws)}"`;
   }
-  return `<div class="ecard ent click${zero}" data-key="${x.key}">
+  const ekind = esc(x.kind || 'app');
+  return `<div class="ecard ent click${zero}" data-key="${esc(x.key)}">
     <span class="pos${posCls}">${String(pos).padStart(2, '0')}</span>
-    <i class="av ${x.kind}${val ? '' : ' zero'}">${String(x.name || '?').trim().charAt(0)}</i>
-    <div class="eh"><i class="st ${st}"></i><span class="en" title="${x.raw || x.name}">${x.name}</span><span class="tag ${x.kind}">${kindName[x.kind] || x.kind}</span></div>
+    <i class="av ${ekind}${val ? '' : ' zero'}">${esc(String(x.name || '?').trim().charAt(0))}</i>
+    <div class="eh"><i class="st ${st}"></i><span class="en" title="${esc(x.raw || x.name)}">${esc(x.name || '')}</span><span class="tag ${ekind}">${esc(kindName[x.kind] || x.kind)}</span></div>
     <div class="vbar${mcls}"${tip}><i style="width:${w.toFixed(1)}%"></i></div>
     <div class="ev2${mcls}"><b>${fmt(val)}</b><span class="split">${split}</span></div>
   </div>`;
@@ -2807,10 +2829,10 @@ function renderEntity(d){
     ? '<span style="color:var(--dn)">● 在线</span>'
     : '<span style="color:var(--ink-3)">○ 离线</span>';
   $('dMeta').innerHTML =
-    `<span class="tag ${d.kind}" style="margin-right:2px">${kindName[d.kind]||d.kind}</span>${on}` +
-    `<span style="opacity:.45">·</span><span>${d.first_day || '—'} 起 · 最后 ${d.last_day || '—'}</span>` +
+    `<span class="tag ${esc(d.kind)}" style="margin-right:2px">${esc(kindName[d.kind]||d.kind)}</span>${on}` +
+    `<span style="opacity:.45">·</span><span>${esc(d.first_day || '—')} 起 · 最后 ${esc(d.last_day || '—')}</span>` +
     (d.raw && d.raw !== d.name
-      ? `<span style="opacity:.45">·</span><span style="opacity:.55" title="内部标识">${d.raw}</span>`
+      ? `<span style="opacity:.45">·</span><span style="opacity:.55" title="内部标识">${esc(d.raw)}</span>`
       : '');
 
   const m = d.sum;
@@ -2867,7 +2889,7 @@ function renderEntity(d){
   }).join('');
 
   $('peakLine').innerHTML = d.peak
-    ? `单日峰值：${d.peak.day} · ↓${fmt(d.peak.rx)} / ↑${fmt(d.peak.tx)}`
+    ? `单日峰值：${esc(d.peak.day)} · ↓${fmt(d.peak.rx)} / ↑${fmt(d.peak.tx)}`
     : '暂无历史数据';
 
   drawBars($('cHour'), d.hours,
@@ -3033,7 +3055,7 @@ function bindBarHover(cv){
     let head = (s.opt.tip && s.opt.tip[i]) || s.labels[i] || '';
     if(!head) head = '第 ' + (i + 1) + ' 项';
     const tip = barTipEl();
-    tip.innerHTML = `<div class="tt">${head}</div>`
+    tip.innerHTML = `<div class="tt">${esc(head)}</div>`
       + `<div class="tr"><i>下载</i><b>${fmt(rx)}</b></div>`
       + `<div class="tr"><i>上传</i><b>${fmt(tx)}</b></div>`
       + `<div class="tr"><i>合计</i><b>${fmt(rx + tx)}</b></div>`;
@@ -3085,8 +3107,8 @@ async function loadDays(){
      预取、近 7 天趋势都依赖它，只在渲染这一层反转。 */
   const order = history.days.slice().reverse();
   $('dayList').innerHTML = order.map((d,i)=>`
-    <div class="daychip ${i===order.length-1?'on':''}" data-day="${d.day}">
-      <b>${d.day.slice(5)}</b><span>${fmt((d.rx||0)+(d.tx||0))}</span>
+    <div class="daychip ${i===order.length-1?'on':''}" data-day="${esc(d.day)}">
+      <b>${esc(String(d.day).slice(5))}</b><span>${fmt((d.rx||0)+(d.tx||0))}</span>
     </div>`).join('');
   $('dayList').querySelectorAll('.daychip').forEach(el=>{
     el.onclick = () => selectDay(el.dataset.day);
@@ -3142,7 +3164,7 @@ const DAYCACHE = new Map();
 const DAYCACHE_MAX = 60;
 let daySeq = 0;                    // 竞态保护：只让最新一次选择落地
 
-function dayKey(day){ return scopeQ() + '|' + day; }
+function dayKey(day){ return scopeQ() + '|' + (FLOW.iface || '') + '|' + day; }
 
 function todayStr(){
   const d = new Date();
@@ -3166,8 +3188,11 @@ async function fetchDay(day){
   if(running) return running;      // 正在预取的那一天，点下去直接等同一个响应
   const task = (async () => {
     try{
-      const r = await fetch('/api/day/' + day + '?' + scopeQ());
+      const q = scopeQ() + (FLOW.iface ? '&iface=' + encodeURIComponent(FLOW.iface) : '');
+      const r = await fetch('/api/day/' + encodeURIComponent(day) + '?' + q);
+      if(!r.ok) throw new Error('HTTP ' + r.status);
       const data = await r.json();
+      if(!data || data.error) throw new Error((data && data.error) || '无效响应');
       if(DAYCACHE.size >= DAYCACHE_MAX) DAYCACHE.delete(DAYCACHE.keys().next().value);
       DAYCACHE.set(k, {data: data, at: Date.now(), frozen: day < todayStr()});
       return data;
@@ -3503,21 +3528,27 @@ async function loadFlow(){
   const end = flowEnd();
   const ctrl = new AbortController();
   const to = setTimeout(() => ctrl.abort(), 8000);   // 卡死的请求 8 秒放弃，防止曲线永久停住
+  let ok = false;
   try{
     const r = await fetch(`/api/series?iface=${encodeURIComponent(FLOW.iface)}&span=${span}&end=${end}&${scopeQ()}`, {signal: ctrl.signal});
-    if(!r.ok) return;
+    if(!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
+    if(!d || d.error) throw new Error((d && d.error) || '无效响应');
     FLOW.points = d.points || [];
     FLOW.bucket = d.bucket || 1;
     FLOW.loaded = true;
     $('cWin').textContent = spanText(span) + (FLOW.end == null ? ' · 实时' : '');
     drawFlow();
     renderFlowStats();
+    ok = true;
+    setConnState(true);
   }catch(e){
+    setConnState(false);
   }finally{
     clearTimeout(to);
     flowBusy = false;
     if(flowPending){ flowPending = false; scheduleFlowLoad(30); }
+    else if(!ok && FLOW.end == null){ scheduleFlowLoad(3000); }  // 断连时主动退避重试，不静默停摆
   }
 }
 
@@ -3953,6 +3984,15 @@ loadVersion();
 initFlow();
 refreshDash();
 setInterval(refreshDash, 2000);
+// 后台标签页会被浏览器节流；切回前台立即补一次请求，
+// 避免回到页面时还停在上一次的「连接失败，重试中…」。
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden){
+    refreshDash();
+    if(!$('dash').hidden) loadFlow();
+    loadIfaces();
+  }
+});
 setInterval(() => {
   if(!$('detail').hidden && document.activeElement !== $('q')) loadEnts();
 }, ENT_MS);
